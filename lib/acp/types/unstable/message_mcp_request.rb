@@ -16,6 +16,12 @@ class ACP::Types::Unstable::MessageMcpRequest
   # @dynamic params
   attr_reader :params #: Hash[String, untyped]?
 
+  # @dynamic session_id
+  attr_reader :session_id #: String?
+
+  # @dynamic tool_call_id
+  attr_reader :tool_call_id #: String?
+
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
 
@@ -23,13 +29,17 @@ class ACP::Types::Unstable::MessageMcpRequest
   # @rbs request_id: String
   # @rbs method: String
   # @rbs params: Hash[String, untyped]?
+  # @rbs session_id: String?
+  # @rbs tool_call_id: String?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize(server_id:, request_id:, method:, params: nil, meta: nil)
+  def initialize(server_id:, request_id:, method:, params: nil, session_id: nil, tool_call_id: nil, meta: nil)
     @server_id = server_id
     @request_id = request_id
     @method = method
     @params = params
+    @session_id = session_id
+    @tool_call_id = tool_call_id
     @meta = meta
     freeze
   end
@@ -42,6 +52,8 @@ class ACP::Types::Unstable::MessageMcpRequest
       request_id: ACP::Types::Check.string(ACP::Types::Check.key(hash, 'requestId'), 'requestId'),
       method: ACP::Types::Check.string(ACP::Types::Check.key(hash, 'method'), 'method'),
       params: hash['params'],
+      session_id: ACP::Types::Check.string(hash['sessionId'], 'sessionId', allow_nil: true),
+      tool_call_id: ACP::Types::Check.string(hash['toolCallId'], 'toolCallId', allow_nil: true),
       meta: hash['_meta']
     )
   end
@@ -53,6 +65,8 @@ class ACP::Types::Unstable::MessageMcpRequest
       'requestId' => request_id,
       'method' => method,
       'params' => params,
+      'sessionId' => session_id,
+      'toolCallId' => tool_call_id,
       '_meta' => meta
     }.compact
   end
