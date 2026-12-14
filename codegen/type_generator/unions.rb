@@ -90,7 +90,7 @@ module TypeGenerator::Unions
   # @rbs tag: String?
   # @rbs return: Array[TypeGenerator::Field]
   def variant_fields(defs, option, tag)
-    inline = TypeGenerator::Resolve.fields(defs, option, except: [tag].compact)
+    inline = TypeGenerator::Resolve.fields(defs, option, except: tag ? [tag] : [])
     ref = variant_ref(option)
     ref ? inline + TypeGenerator::Resolve.object_fields(defs, ref) : inline
   end
@@ -119,7 +119,7 @@ module TypeGenerator::Unions
   # @rbs key_sets: Array[Array[String]]
   # @rbs return: Array[String]
   def unique_keys(key_sets)
-    key_sets.each_with_index.map do |keys, index|
+    key_sets.map.with_index do |keys, index|
       others = key_sets.reject.with_index { |_, other| other == index }.flatten
       (keys - others).first or raise "No distinguishing key among #{key_sets}"
     end
@@ -201,7 +201,7 @@ module TypeGenerator::Unions
         # and the cast keeps Steep from checking the branch against the first
         # member of `t` only.
         TypeGenerator::Emit.render(
-          ['items.each_with_index.map', [],
+          ['items.map.with_index', [],
            ['item, index', ["#{TypeGenerator::CHECK}.object", ['item', '[index]', defs.const(name)], nil, nil]],
            "#: Array[#{defs.const(name)}]"],
           6
@@ -227,7 +227,9 @@ module TypeGenerator::Unions
   # @rbs definition: Hash[String, untyped]
   # @rbs return: TypeGenerator::file
   def enum_file(defs, const, definition)
-    constants = TypeGenerator::Resolve.variants(definition).select { |option| option.key?('const') }.map do |option|
+    constants = TypeGenerator::Resolve.variants(definition).filter_map do |option|
+      next unless option.key?('const')
+
       value = option.fetch('const')
       name = (value.is_a?(String) ? value : option.fetch('title')).upcase.gsub(/[^A-Z\d]+/, '_')
       "#{name} = #{TypeGenerator::Emit.enum_value(value)}"

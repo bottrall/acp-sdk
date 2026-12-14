@@ -57,3 +57,8 @@ module RaisedError
 end
 
 Minitest::Test.include(RaisedError)
+
+module CapabilityFakes
+  Response = Data.define(:capabilities)
+  Capabilities = Data.define(:flag)
+end

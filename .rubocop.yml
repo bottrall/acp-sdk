@@ -14,6 +14,15 @@ AllCops:
   # The oldest Ruby the gemspec supports.
   TargetRubyVersion: 3.3
 
+Bottrall/NoComments:
+  # AGENTS.md keeps the non-local whys as comments, which this cop forbids.
+  Enabled: false
+
+Bottrall/RequireTestFile:
+  Exclude:
+    # Generated code is tested through its generator, so its outputs need no test file.
+    - "lib/acp/types/**/*"
+
 Naming/MethodParameterName:
   Exclude:
     # Parameter names come from the schema's property names.

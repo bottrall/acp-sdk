@@ -68,8 +68,7 @@ describe TypeGenerator::Emit do
             freeze
           end
 
-          # @rbs _hash: #{raw_hash}
-          # @rbs return: ACP::Types::Blend::Tagged
+          # @rbs (#{raw_hash} _hash) -> ACP::Types::Blend::Tagged
           def self.from_h(_hash)
             new
           end
@@ -163,8 +162,7 @@ describe TypeGenerator::Emit do
     it 'ignores the hash and calls a bare new when there are no fields' do
       assert_equal(
         [
-          "# @rbs _hash: #{raw_hash}",
-          '# @rbs return: ACP::Types::Empty',
+          "# @rbs (#{raw_hash} _hash) -> ACP::Types::Empty",
           'def self.from_h(_hash)',
           '  new',
           'end'

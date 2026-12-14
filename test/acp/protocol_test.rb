@@ -5,9 +5,9 @@ require 'acp/types/unstable'
 require 'open3'
 
 describe ACP::Protocol do
-  describe '#advertised?' do
-    response_class = Struct.new(:capabilities)
-    capabilities_class = Struct.new(:flag)
+  describe '.advertised?' do
+    response_class = CapabilityFakes::Response
+    capabilities_class = CapabilityFakes::Capabilities
     path = %i[capabilities flag].freeze
 
     it 'is true when the path leads to a truthy value' do
@@ -31,7 +31,7 @@ describe ACP::Protocol do
     end
   end
 
-  describe '#mcp_acp_advertised?' do
+  describe '.mcp_acp_advertised?' do
     it 'is false when the unstable types are not loaded' do
       out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
         require 'acp/sdk'
@@ -100,7 +100,7 @@ describe ACP::Protocol do
     end
   end
 
-  describe '#auth_status_advertised?' do
+  describe '.auth_status_advertised?' do
     it 'is false when the unstable types are not loaded' do
       out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
         require 'acp/sdk'
@@ -135,7 +135,7 @@ describe ACP::Protocol do
     end
   end
 
-  describe '#unstable_client_capabilities' do
+  describe '.unstable_client_capabilities' do
     it 'is nil when the unstable types are not loaded' do
       out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
         require 'acp/sdk'

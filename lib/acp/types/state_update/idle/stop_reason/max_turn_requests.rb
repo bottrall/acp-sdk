@@ -8,8 +8,7 @@ class ACP::Types::StateUpdate::Idle::StopReason::MaxTurnRequests
     freeze
   end
 
-  # @rbs _hash: Hash[String, untyped]
-  # @rbs return: ACP::Types::StateUpdate::Idle::StopReason::MaxTurnRequests
+  # @rbs (Hash[String, untyped] _hash) -> ACP::Types::StateUpdate::Idle::StopReason::MaxTurnRequests
   def self.from_h(_hash)
     new
   end

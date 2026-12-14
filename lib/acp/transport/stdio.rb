@@ -236,7 +236,7 @@ class ACP::Transport::Stdio
   # the reader thread or print a thread report.
   #
   # @rbs label: String
-  # @rbs &block: () -> void
+  # @rbs &: () -> void
   # @rbs return: void
   def quietly(label)
     yield

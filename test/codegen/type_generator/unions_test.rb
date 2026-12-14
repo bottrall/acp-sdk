@@ -404,7 +404,7 @@ describe TypeGenerator::Unions do
       checked = lambda do |klass|
         emit.indent(
           emit.render(
-            ['items.each_with_index.map', [],
+            ['items.map.with_index', [],
              ['item, index', ['ACP::Types::Check.object', ['item', '[index]', klass], nil, nil]],
              "#: Array[#{klass}]"],
             6

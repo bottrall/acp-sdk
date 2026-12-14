@@ -53,10 +53,10 @@ describe ACP::ClientConnection::Streams do
     }
   end
 
-  def held_permission(entered, gates)
+  def held_permission(gates, enter)
     lambda do |request|
       tool_call_id = request.tool_call.tool_call_id
-      entered << Thread.current
+      enter.call(Thread.current)
       gates.fetch(tool_call_id).pop
       choose(tool_call_id)
     end
@@ -306,7 +306,7 @@ describe ACP::ClientConnection::Streams do
     it 'answers a pending permission request with the cancelled outcome and lets its handler finish' do
       entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      engine = streams(permission: held_permission(gates, ->(thread) { entered << thread }))
       asking = Thread.new { engine.request_permission(permission_request) }
       handler = within { entered.pop }
       engine.cancel('s1')
@@ -321,7 +321,7 @@ describe ACP::ClientConnection::Streams do
     it 'answers every pending permission request of the session' do
       entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new, 'c2' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      engine = streams(permission: held_permission(gates, ->(thread) { entered << thread }))
       asking = gates.keys.map { |id| Thread.new { engine.request_permission(permission_request('s1', id)) } }
       within { asking.each { entered.pop } }
       engine.cancel('s1')
@@ -335,7 +335,7 @@ describe ACP::ClientConnection::Streams do
     it 'still answers a pending request after another of the session was answered by its handler' do
       entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new, 'c2' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      engine = streams(permission: held_permission(gates, ->(thread) { entered << thread }))
       first = Thread.new { engine.request_permission(permission_request('s1', 'c1')) }
       first_handler = within { entered.pop }
       second = Thread.new { engine.request_permission(permission_request('s1', 'c2')) }
@@ -353,7 +353,7 @@ describe ACP::ClientConnection::Streams do
     it 'leaves the pending requests of other sessions to their handlers' do
       entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      engine = streams(permission: held_permission(gates, ->(thread) { entered << thread }))
       asking = Thread.new { engine.request_permission(permission_request('s1')) }
       within { entered.pop }
       engine.cancel('s2')
