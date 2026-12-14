@@ -51,7 +51,7 @@ module TypeGenerator::Emit
   def initialize_method(fields)
     required, optional = fields.partition(&:required?)
     defaults = optional.map { |field| "#{field.attr}: #{field.clearable? ? ':unset' : 'nil'}" }
-    params = [*required.map { |field| "#{field.attr}:" }, *defaults]
+    params = required.map { |field| "#{field.attr}:" } + defaults
     [
       *fields.map { |field| "# @rbs #{field.attr}: #{rbs_type(field)}" },
       '# @rbs return: void',
@@ -70,6 +70,13 @@ module TypeGenerator::Emit
   # @rbs return: Array[String]
   def from_h_method(const, fields)
     param = fields.empty? ? '_hash' : 'hash'
+    # rbs-inline ignores a tag for an underscore-named parameter, so it takes the whole-method form.
+    annotations =
+      if fields.empty?
+        ["# @rbs (#{TypeGenerator::RAW_HASH} _hash) -> #{const}"]
+      else
+        ["# @rbs hash: #{TypeGenerator::RAW_HASH}", "# @rbs return: #{const}"]
+      end
     expressions = fields.to_h { |field| [field, from_expression(field)] }
     blocky = fields.select { |field| piece_block(expressions.fetch(field)) }
     args = fields.map do |field|
@@ -78,8 +85,7 @@ module TypeGenerator::Emit
     end #: Array[[String, TypeGenerator::expression?]]
     temps = blocky.map { |field| render(expressions.fetch(field), 4, "#{field.attr} = ") }
     [
-      "# @rbs #{param}: #{TypeGenerator::RAW_HASH}",
-      "# @rbs return: #{const}",
+      *annotations,
       "def self.from_h(#{param})",
       *temps.flat_map { |lines| indent(lines, 2) },
       *indent(new_call(args, 4), 2),
@@ -127,7 +133,7 @@ module TypeGenerator::Emit
 
   # @rbs items: Array[untyped]
   # @rbs return: Array[[untyped, String]]
-  def commas(items) = items.each_with_index.map { |item, index| [item, index == items.size - 1 ? '' : ','] }
+  def commas(items) = items.map.with_index { |item, index| [item, index == items.size - 1 ? '' : ','] }
 
   # @rbs field: TypeGenerator::Field
   # @rbs return: TypeGenerator::expression
@@ -203,7 +209,7 @@ module TypeGenerator::Emit
   # @rbs clearable: bool
   # @rbs return: Array[String]
   def guard_options(nilable, clearable)
-    { allow_nil: nilable, allow_unset: clearable }.select { |_, set| set }.map { |name, _| "#{name}: true" }
+    { allow_nil: nilable, allow_unset: clearable }.filter_map { |name, set| "#{name}: true" if set }
   end
 
   # @rbs min: Numeric?

@@ -8,8 +8,7 @@ class ACP::Types::RequestPermissionOutcome::Cancelled
     freeze
   end
 
-  # @rbs _hash: Hash[String, untyped]
-  # @rbs return: ACP::Types::RequestPermissionOutcome::Cancelled
+  # @rbs (Hash[String, untyped] _hash) -> ACP::Types::RequestPermissionOutcome::Cancelled
   def self.from_h(_hash)
     new
   end

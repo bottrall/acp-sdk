@@ -8,8 +8,7 @@ class ACP::Types::StateUpdate::Idle::StopReason::EndTurn
     freeze
   end
 
-  # @rbs _hash: Hash[String, untyped]
-  # @rbs return: ACP::Types::StateUpdate::Idle::StopReason::EndTurn
+  # @rbs (Hash[String, untyped] _hash) -> ACP::Types::StateUpdate::Idle::StopReason::EndTurn
   def self.from_h(_hash)
     new
   end

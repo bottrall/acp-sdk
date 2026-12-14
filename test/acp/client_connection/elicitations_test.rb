@@ -3,9 +3,9 @@
 require 'test_helper'
 
 describe ACP::ClientConnection::Elicitations do
-  def handler(completions)
+  def handler(complete)
     Object.new.tap do |object|
-      object.define_singleton_method(:complete_elicitation) { |notification| completions << notification }
+      object.define_singleton_method(:complete_elicitation) { |notification| complete.call(notification) }
     end
   end
 
@@ -13,7 +13,8 @@ describe ACP::ClientConnection::Elicitations do
     it 'logs and drops a malformed completion' do
       logger = FakeLogger.new
       completions = []
-      elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(completions), logger:)
+      record = ->(notification) { completions << notification }
+      elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(record), logger:)
       elicitations.complete({})
       error = ACP::Types.parse(ACP::Types::CompleteElicitationNotification, {})
 
@@ -25,7 +26,8 @@ describe ACP::ClientConnection::Elicitations do
 
     it 'delivers the completion of a registered id to the handler once' do
       completions = []
-      elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(completions), logger: FakeLogger.new)
+      record = ->(notification) { completions << notification }
+      elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(record), logger: FakeLogger.new)
       elicitations.register('e1')
       2.times { elicitations.complete('elicitationId' => 'e1') }
 
@@ -34,7 +36,8 @@ describe ACP::ClientConnection::Elicitations do
 
     it 'ignores the completion of an unregistered id' do
       completions = []
-      elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(completions), logger: FakeLogger.new)
+      record = ->(notification) { completions << notification }
+      elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(record), logger: FakeLogger.new)
       elicitations.register('e1')
       elicitations.complete('elicitationId' => 'e2')
 

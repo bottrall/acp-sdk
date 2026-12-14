@@ -3,8 +3,8 @@
 require 'test_helper'
 
 describe ACP::AgentConnection::OptionalRoute do
-  response_class = Struct.new(:capabilities)
-  capabilities_class = Struct.new(:flag)
+  response_class = CapabilityFakes::Response
+  capabilities_class = CapabilityFakes::Capabilities
 
   build = lambda { |path, **options, &handle|
     ACP::AgentConnection::OptionalRoute.new(

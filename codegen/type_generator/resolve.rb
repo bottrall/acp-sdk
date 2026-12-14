@@ -152,7 +152,7 @@ module TypeGenerator::Resolve
       (TypeGenerator::RUBY_CLASSES[type] if others.empty?) ||
         raise("Unsupported union shape in #{name}: #{schema} is neither a primitive nor an array")
     end
-    arrays = present.select { |schema| Array(schema['type']).include?('array') }.map { |schema| resolve(defs, schema) }
+    arrays = present.filter_map { |schema| resolve(defs, schema) if Array(schema['type']).include?('array') }
     raise "Unsupported union shape in #{name}: several array options" if arrays.size > 1
     raise "Unsupported union shape in #{name}: array items need conversion" if arrays.any?(&:from)
 
@@ -258,7 +258,7 @@ module TypeGenerator::Resolve
     # Each variant class stamps its own discriminator value, so a parent that
     # also declares the discriminator would take it twice.
     tag = TypeGenerator::Unions.variant_consts(defs, union, definition).tag
-    [*fields(defs, definition, except: [tag].compact, clearable:), flattened]
+    [*fields(defs, definition, except: tag ? [tag] : [], clearable:), flattened]
   end
 
   # @rbs defs: TypeGenerator::Schema

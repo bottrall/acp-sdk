@@ -8,8 +8,7 @@ class ACP::Types::CreateElicitationResponse::Action::Cancel
     freeze
   end
 
-  # @rbs _hash: Hash[String, untyped]
-  # @rbs return: ACP::Types::CreateElicitationResponse::Action::Cancel
+  # @rbs (Hash[String, untyped] _hash) -> ACP::Types::CreateElicitationResponse::Action::Cancel
   def self.from_h(_hash)
     new
   end

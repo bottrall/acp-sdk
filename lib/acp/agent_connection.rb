@@ -266,7 +266,7 @@ class ACP::AgentConnection
 
   # @rbs type: ACP::Transport::_Parser
   # @rbs system_prompt: bool
-  # @rbs &handle: (untyped, Hash[String, untyped]) ->
+  # @rbs &: (untyped, Hash[String, untyped]) ->
   #   (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
   # @rbs return: ^(untyped) -> (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
   def route(type, system_prompt: false, &)

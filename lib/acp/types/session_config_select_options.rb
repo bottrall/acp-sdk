@@ -12,11 +12,11 @@ module ACP::Types::SessionConfigSelectOptions
   # @rbs return: t
   def self.from_a(items)
     if items.all? { |item| item.key?('value') }
-      items.each_with_index.map do |item, index|
+      items.map.with_index do |item, index|
         ACP::Types::Check.object(item, [index], ACP::Types::SessionConfigSelectOption)
       end #: Array[ACP::Types::SessionConfigSelectOption]
     elsif items.all? { |item| item.key?('group') }
-      items.each_with_index.map do |item, index|
+      items.map.with_index do |item, index|
         ACP::Types::Check.object(item, [index], ACP::Types::SessionConfigSelectGroup)
       end #: Array[ACP::Types::SessionConfigSelectGroup]
     else
