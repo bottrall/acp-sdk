@@ -92,8 +92,15 @@ class ACP::AgentProcess
     @stdout = stdout
     @waiter = waiter
     @err_r = err_r
-    @stderr = err_r ? +'' : nil
-    @err_reader = Thread.new { err_r.each_line { |line| @stderr&.concat(line) } } if err_r
+    capture_stderr(err_r) if err_r
+  end
+
+  # @rbs err_r: IO
+  # @rbs return: void
+  def capture_stderr(err_r)
+    stderr = +''
+    @stderr = stderr
+    @err_reader = Thread.new { err_r.each_line { |line| stderr.concat(line) } }
   end
 
   # @rbs sig: String

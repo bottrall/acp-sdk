@@ -14,9 +14,10 @@ module ACP::Protocol
   end
 
   # @rbs capabilities: (ACP::Types::AgentCapabilities | ACP::Types::Unstable::AgentCapabilities | Hash[String, untyped])
+  # @rbs unstable: bool
   # @rbs return: bool
-  def mcp_acp_advertised?(capabilities)
-    return false unless ACP::Types.unstable_enabled?
+  def mcp_acp_advertised?(capabilities, unstable: ACP::Types.unstable_enabled?)
+    return false unless unstable
 
     mcp =
       case capabilities
@@ -31,9 +32,10 @@ module ACP::Protocol
   end
 
   # @rbs capabilities: Hash[String, untyped]
+  # @rbs unstable: bool
   # @rbs return: bool
-  def auth_status_advertised?(capabilities)
-    return false unless ACP::Types.unstable_enabled?
+  def auth_status_advertised?(capabilities, unstable: ACP::Types.unstable_enabled?)
+    return false unless unstable
 
     auth = ACP::Types.parse(ACP::Types::Unstable::AgentAuthCapabilities, capabilities['auth'])
     return false unless auth.is_a?(ACP::Types::Unstable::AgentAuthCapabilities)
@@ -42,9 +44,10 @@ module ACP::Protocol
   end
 
   # @rbs capabilities: Hash[String, untyped]
+  # @rbs unstable: bool
   # @rbs return: ACP::Types::Unstable::ClientCapabilities?
-  def unstable_client_capabilities(capabilities)
-    return unless ACP::Types.unstable_enabled?
+  def unstable_client_capabilities(capabilities, unstable: ACP::Types.unstable_enabled?)
+    return unless unstable
 
     parsed = ACP::Types.parse(ACP::Types::Unstable::ClientCapabilities, capabilities.slice('session'))
     parsed unless parsed.is_a?(ACP::Types::ParseError)

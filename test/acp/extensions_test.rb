@@ -9,9 +9,9 @@ describe ACP::Extensions do
     end
 
     it 'rejects a name without the underscore prefix' do
-      error = raised(ArgumentError) { ACP::Extensions.validate_name('session/prompt') }
-
-      assert_equal %(extension method names must start with '_' (got "session/prompt")), error&.message
+      assert_raises_with_message(ArgumentError, %(extension method names must start with '_' (got "session/prompt"))) do
+        ACP::Extensions.validate_name('session/prompt')
+      end
     end
   end
 
@@ -21,9 +21,9 @@ describe ACP::Extensions do
     end
 
     it 'rejects the first name without the underscore prefix' do
-      error = raised(ArgumentError) { ACP::Extensions.validate_names(%w[_a b c]) }
-
-      assert_equal %(extension method names must start with '_' (got "b")), error&.message
+      assert_raises_with_message(ArgumentError, %(extension method names must start with '_' (got "b"))) do
+        ACP::Extensions.validate_names(%w[_a b c])
+      end
     end
   end
 end

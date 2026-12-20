@@ -99,15 +99,16 @@ class ACP::AgentConnection
     @factory = factory
   end
 
+  # @rbs unstable: bool
   # @rbs return: Thread
-  def start
+  def start(unstable: ACP::Types.unstable_enabled?)
     client = ACP::AgentConnection::Client.new(
       peer: @transport,
       mcp_advertised: mcp_acp_advertised?,
       auth_status_advertised: ACP::Protocol.advertised?(@capabilities, %i[auth status])
     )
     agent = @factory.call(client)
-    routes = OPTIONAL_ROUTES + unstable_routes
+    routes = OPTIONAL_ROUTES + unstable_routes(unstable)
     widest_response = initialize_response(@auth_methods)
     missing = routes.select { |route| route.advertised?(widest_response) && !agent.respond_to?(route.agent_method) }
     unless missing.empty?
@@ -145,9 +146,10 @@ class ACP::AgentConnection
     }.merge(optional_requests)
   end
 
+  # @rbs unstable: bool
   # @rbs return: Array[ACP::AgentConnection::OptionalRoute]
-  def unstable_routes
-    return [] unless ACP::Types.unstable_enabled?
+  def unstable_routes(unstable)
+    return [] unless unstable
 
     [
       OptionalRoute.new(

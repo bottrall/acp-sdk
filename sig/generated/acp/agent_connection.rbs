@@ -30,8 +30,9 @@ class ACP::AgentConnection
   # @rbs return: void
   def initialize: (transport: ACP::Transport::Stdio, capabilities: ACP::Types::AgentCapabilities, ?agent_info: ACP::Types::Implementation?, ?auth_methods: Array[ACP::Types::AuthMethod::t], ?extension_requests: Hash[String, ^(untyped) -> untyped], ?extension_notifications: Hash[String, ^(untyped) -> void], ?logger: ACP::Transport::_Logger) { (ACP::AgentConnection::Client) -> ACP::AgentConnection::_Agent } -> void
 
+  # @rbs unstable: bool
   # @rbs return: Thread
-  def start: () -> Thread
+  def start: (?unstable: bool) -> Thread
 
   private
 
@@ -41,8 +42,9 @@ class ACP::AgentConnection
   # @rbs return: Hash[String, ^(untyped) -> (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)]
   def requests: (ACP::AgentConnection::_Agent agent, ACP::AgentConnection::Client client, Array[ACP::AgentConnection::OptionalRoute] optional) -> Hash[String, ^(untyped) -> (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)]
 
+  # @rbs unstable: bool
   # @rbs return: Array[ACP::AgentConnection::OptionalRoute]
-  def unstable_routes: () -> Array[ACP::AgentConnection::OptionalRoute]
+  def unstable_routes: (bool unstable) -> Array[ACP::AgentConnection::OptionalRoute]
 
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs return: Hash[String, ^(untyped) -> void]
