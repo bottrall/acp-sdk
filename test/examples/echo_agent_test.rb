@@ -389,7 +389,7 @@ describe EchoAgent do
         )
       end
 
-      it 'returns a failed wait, releasing the terminal without reading its output' do
+      it 'returns a failed wait, releasing the terminal unread, as ACP leaves releasing it to the agent' do
         error = ACP::RequestError.internal_error
         start(**terminal(wait_for_terminal_exit: error))
 
@@ -510,7 +510,7 @@ describe EchoAgent do
       assert_same EchoAgent::NOT_FOUND, resume('sess_missing')
     end
 
-    it 'resumes a known session without replaying its history' do
+    it 'resumes a known session without replaying its history, as the spec requires' do
       start
       prompt('hello')
       turn = @client.calls.size

@@ -19,9 +19,6 @@ module TypeGenerator::Plan
     stable.merge(unstable_files(defs, unstable_schema))
   end
 
-  # Identical defs resolve to the stable classes, so the stable namespace is
-  # byte-identical whether or not a caller opts in.
-  #
   # @rbs defs: Hash[String, Hash[String, untyped]]
   # @rbs unstable_schema: Hash[String, untyped]
   # @rbs return: Hash[String, String]
@@ -33,10 +30,6 @@ module TypeGenerator::Plan
     generated.merge(opt_in_file(generated.keys, aliases))
   end
 
-  # The unstable schema points the docs links of defs it otherwise leaves alone
-  # at the draft docs. Such a def needs a class of its own only when it refers
-  # to a twin, whose class the stable one would not hold.
-  #
   # @rbs defs: Hash[String, Hash[String, untyped]]
   # @rbs unstable_defs: Hash[String, Hash[String, untyped]]
   # @rbs return: Array[String]
@@ -76,9 +69,6 @@ module TypeGenerator::Plan
     end
   end
 
-  # Aliases are required after the classes they alias: nothing autoloads here,
-  # so constant assignment evaluates its target.
-  #
   # @rbs paths: Array[String]
   # @rbs aliases: Array[String]
   # @rbs return: Hash[String, String]
@@ -95,12 +85,6 @@ module TypeGenerator::Plan
     RUBY
   end
 
-  # A subsumed def gets an alias, not a class: a standalone to_h would drop the
-  # discriminator tag the variant stamps. The alias file replaces only the
-  # def's own class file, since its nested union modules are still referenced;
-  # a def several variant classes subsume has no single alias target, so it
-  # gets no file.
-  #
   # @rbs schema: TypeGenerator::Schema
   # @rbs roots: Array[String]
   # @rbs return: [Hash[String, String], Array[String]]
@@ -108,8 +92,6 @@ module TypeGenerator::Plan
     seen = reachable(schema, roots.map { |name| [name, :normal] }, {})
     subsumed = seen.filter_map { |name, status| [name, status.first] if status.is_a?(Array) && status.size == 1 }.to_h
     defs = schema.with_subsumed(subsumed)
-    # The alias is declared at the def's own constant and targets its variant,
-    # so this pass emits it only when it generates both.
     aliased = subsumed.select { |name, _| schema.generated?(name) && defs.generated?(name) }
     files = seen.flat_map do |name, status|
       if status == :normal then TypeGenerator::Resolve.definition_files(defs, name)
@@ -137,8 +119,6 @@ module TypeGenerator::Plan
     when :normal then reachable(defs, rest, seen)
     when Array then reachable(defs, rest, seen.merge(name => edge.is_a?(Array) ? prior | edge : edge))
     else
-      # Traversal continues through subsumed defs: their fields inline into the
-      # variant classes, so refs inside them still generate classes.
       reachable(defs, rest + edges(defs, name), seen.merge(name => edge))
     end
   end
@@ -153,10 +133,6 @@ module TypeGenerator::Plan
     normal + claimed
   end
 
-  # A subsuming option's allOf ref is not a normal edge — the refed def's
-  # fields inline into the variant class — but the option's own properties
-  # keep theirs.
-  #
   # @rbs node: untyped
   # @rbs return: Array[String]
   def plain_refs(node)

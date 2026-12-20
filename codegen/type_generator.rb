@@ -6,17 +6,11 @@ module TypeGenerator
   NAMESPACE = 'ACP::Types'
   UNSTABLE_NAMESPACE = "#{NAMESPACE}::Unstable".freeze #: String
 
-  # Hand-authored files living inside the generated tree: every generated
-  # from_h raises ParseError and calls Check, but no schema def produces them.
-  # The Rakefile neither emits nor deletes them, so regeneration preserves them
-  # and types:check's diff still covers the whole tree.
-  SUPPORT_FILES = %w[check.rb parse_error.rb].freeze #: Array[String]
+  HAND_WRITTEN_FILES = %w[check.rb parse_error.rb].freeze #: Array[String]
   HEADER = "# frozen_string_literal: true\n"
   MAX_LINE_LENGTH = 120
 
-  # schemars flattens these Rust enums into their parent object without naming
-  # the field that holds them, so the names follow the Rust SDK's.
-  FLATTENED_UNION_ATTRS = {
+  RUST_SDK_FLATTENED_UNION_ATTRS = {
     'CreateElicitationRequest' => 'mode',
     'CreateElicitationResponse' => 'action',
     'ElicitationFormMode' => 'scope',
@@ -27,8 +21,7 @@ module TypeGenerator
     'SetSessionConfigOptionRequest' => 'value'
   }.freeze #: Hash[String, String]
 
-  # The schema can't mark where null differs from absent; these fields document "Set to null to clear".
-  CLEARABLE = { 'SessionInfoUpdate' => %w[title updatedAt] }.freeze #: Hash[String, Array[String]]
+  CLEARED_BY_NULL = { 'SessionInfoUpdate' => %w[title updatedAt] }.freeze #: Hash[String, Array[String]]
 
   ALIASES = {
     'SessionListRequest' => 'ListSessionsRequest',
@@ -38,9 +31,6 @@ module TypeGenerator
     'SessionPromptRequest' => 'PromptRequest'
   }.freeze #: Hash[String, String]
 
-  # Ruby reserved words can't be local variables or plain identifiers in the
-  # generated from_h/to_h bodies, so their attrs get a trailing underscore;
-  # the JSON key stays as the schema spells it.
   RUBY_KEYWORDS = %w[
     __ENCODING__ __LINE__ __FILE__ BEGIN END alias and begin break case class
     def defined? do else elsif end ensure false for if in module next nil not
@@ -60,9 +50,7 @@ module TypeGenerator
 
   CHECK = 'ACP::Types::Check'
 
-  # A variant class named after one of these would shadow it in the RBS of its
-  # union's namespace, where the generated signatures refer to it unqualified.
-  CORE_CLASSES = %w[Array Hash Integer Numeric String].freeze #: Array[String]
+  CORE_CLASSES_NOT_TO_SHADOW = %w[Array Hash Integer Numeric String].freeze #: Array[String]
 
   RAW_HASH = 'Hash[String, untyped]'
 
@@ -105,8 +93,6 @@ module TypeGenerator
     # @rbs @clearable: bool
     # @rbs @flattened: bool
 
-    # A flattened field has no JSON key: schemars merges its union variant's properties into the parent.
-    #
     # @dynamic json
     attr_reader :json #: String?
     # @dynamic attr
@@ -177,15 +163,10 @@ module TypeGenerator
     # @rbs return: String
     def const(name) = "#{@twins&.include?(name) ? UNSTABLE_NAMESPACE : NAMESPACE}::#{name}"
 
-    # A subsumed def's files live under its variant, whether or not the def changed.
-    #
     # @rbs name: String
     # @rbs return: bool
     def generated?(name) = @twins.nil? || nested_const(name).start_with?("#{UNSTABLE_NAMESPACE}::")
 
-    # A subsumed def's nested declarations live under the variant constant
-    # that absorbed it: RBS can't declare a namespace under a class alias.
-    #
     # @rbs name: String
     # @rbs return: String
     def nested_const(name) = @subsumed&.fetch(name, nil) || const(name)
@@ -230,8 +211,6 @@ module TypeGenerator
   def files(schema, unstable_schema = nil) = Plan.files(schema, unstable_schema)
 end
 
-# The stages open `TypeGenerator::Plan`-style namespaces, so the hub module
-# above must exist before they load.
 require_relative 'type_generator/emit'
 require_relative 'type_generator/naming'
 require_relative 'type_generator/plan'

@@ -17,11 +17,6 @@ module TypeGenerator::Unions
   # @rbs return: TypeGenerator::Variants
   def variant_consts: (TypeGenerator::Schema defs, String union, Hash[String, untyped] definition) -> TypeGenerator::Variants
 
-  # A def reached only through an option like this is subsumed by the variant
-  # class: the option carries its own properties, which inline the refed def's
-  # fields, so no flat class is emitted for it. `not` options never become
-  # variants, so their refs stay normal edges.
-  #
   # @rbs option: Hash[String, untyped]
   # @rbs return: boolish
   def subsumes_ref?: (Hash[String, untyped] option) -> boolish

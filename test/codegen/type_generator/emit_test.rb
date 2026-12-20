@@ -182,7 +182,7 @@ describe TypeGenerator::Emit do
       )
     end
 
-    it 'assigns an expression that takes a block to a local and passes it by shorthand' do
+    it 'assigns an expression that takes a block to a local, as a do...end in a keyword argument binds to new' do
       fields = [
         field('tags', type: type_of('Array[String]', check: [:array, [:string]]), required: false),
         field('note', required: false)

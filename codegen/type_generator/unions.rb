@@ -49,11 +49,6 @@ module TypeGenerator::Unions
     TypeGenerator::Variants.new(tag:, tagged: tagged_pairs, untagged: untagged_pairs)
   end
 
-  # A def reached only through an option like this is subsumed by the variant
-  # class: the option carries its own properties, which inline the refed def's
-  # fields, so no flat class is emitted for it. `not` options never become
-  # variants, so their refs stay normal edges.
-  #
   # @rbs option: Hash[String, untyped]
   # @rbs return: boolish
   def subsumes_ref?(option) = option.key?('properties') && !option.key?('not') && variant_ref(option)
@@ -74,7 +69,7 @@ module TypeGenerator::Unions
   # @rbs return: Array[String?]
   def variant_names(options, tag)
     names = options.map { |option| TypeGenerator::Naming.camel(option.dig('properties', tag, 'const')) }
-    return names unless names.intersect?(TypeGenerator::CORE_CLASSES)
+    return names unless names.intersect?(TypeGenerator::CORE_CLASSES_NOT_TO_SHADOW)
 
     options.map { |option| variant_ref(option) }
   end
@@ -154,8 +149,6 @@ module TypeGenerator::Unions
   def dispatch_body(dispatch)
     unless dispatch.tag
       keys = unique_keys(dispatch.untagged.map(&:last))
-      # zip can't see that both arrays have one entry per untagged variant, so it
-      # types each key as nilable.
       keyed = dispatch.untagged.map(&:first).zip(keys) #: Array[[String, String]]
       return key_dispatch(keyed.map { |variant, key| ["hash.key?('#{key}')", ["#{variant}.from_h(hash)"]] }, 'hash')
     end
@@ -196,9 +189,6 @@ module TypeGenerator::Unions
     branches = items.zip(keys).map do |name, key|
       [
         "items.all? { |item| item.key?('#{key}') }",
-        # The index segment makes a variant's parse failure report its position,
-        # and the cast keeps Steep from checking the branch against the first
-        # member of `t` only.
         TypeGenerator::Emit.render(
           ['items.map.with_index', [],
            ['item, index', ["#{TypeGenerator::CHECK}.object", ['item', '[index]', defs.const(name)], nil, nil]],

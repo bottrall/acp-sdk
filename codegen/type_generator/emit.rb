@@ -60,9 +60,6 @@ module TypeGenerator::Emit
     ]
   end
 
-  # A do...end in a keyword-argument position binds its block to `new`, so
-  # fields whose guard takes a block are assigned to locals first.
-  #
   # @rbs const: String
   # @rbs fields: Array[TypeGenerator::Field]
   # @rbs return: Array[String]
@@ -172,10 +169,6 @@ module TypeGenerator::Emit
     [callee, args, block, "|| #{default}"]
   end
 
-  # Top-level guards take the field path as a string; guards nested in a
-  # container take the block's `path` parameter, so the Check module can report
-  # absolute paths.
-  #
   # @rbs spec: TypeGenerator::check
   # @rbs source: TypeGenerator::expression
   # @rbs path: String
@@ -183,27 +176,36 @@ module TypeGenerator::Emit
   # @rbs clearable: bool
   # @rbs return: TypeGenerator::piece
   def guard(spec, source, path, nilable, clearable)
-    check = TypeGenerator::CHECK
+    callee = "#{TypeGenerator::CHECK}.#{spec.first}"
     opts = guard_options(nilable, clearable)
-    # Steep 2.1 rejects pattern matching as unsupported syntax and leaves this
-    # case unchecked.
-    case spec # steep:ignore UnsupportedSyntax
-    in [:string] then ["#{check}.string", [source, path, *opts], nil, nil]
-    in [:boolean] then ["#{check}.boolean", [source, path, *opts], nil, nil]
-    in [:integer, min, max] then ["#{check}.integer", [source, path, *bounds(min, max), *opts], nil, nil]
-    in [:number, min, max] then ["#{check}.number", [source, path, *bounds(min, max), *opts], nil, nil]
-    in [:enum, values] then ["#{check}.enum", [source, path, enum_values(values), *opts], nil, nil]
-    in [:one_of, classes, items]
-      block = items ? ['item, path', guard(items, 'item', 'path', false, false)] : nil
-      ["#{check}.one_of", [source, path, "[#{classes.join(', ')}]", *opts], block, nil]
-    in [:hash, value]
-      ["#{check}.hash", [source, path, *opts], ['value, path', guard(value, 'value', 'path', false, false)], nil]
-    in [:array, item]
-      ["#{check}.array", [source, path, *opts], ['item, path', guard(item, 'item', 'path', false, false)], nil]
-    in [:object, const] then ["#{check}.object", [source, path, const, *opts], nil, nil]
-    in [:objects, const] then ["#{check}.objects", [source, path, const, *opts], nil, nil]
+    case spec.first
+    when :string, :boolean then [callee, [source, path, *opts], nil, nil]
+    when :integer, :number
+      _, min, max = spec #: [:integer, Integer?, Integer?] | [:number, Numeric?, Numeric?]
+      [callee, [source, path, *bounds(min, max), *opts], nil, nil]
+    when :enum
+      _, values = spec #: [:enum, Array[String | Integer]]
+      [callee, [source, path, enum_values(values), *opts], nil, nil]
+    when :one_of
+      _, classes, items = spec #: [:one_of, Array[String], TypeGenerator::check?]
+      block = items ? ['item, path', nested_guard(items, 'item')] : nil #: [String, TypeGenerator::expression]?
+      [callee, [source, path, "[#{classes.join(', ')}]", *opts], block, nil]
+    when :hash
+      _, value = spec #: [:hash, TypeGenerator::check]
+      [callee, [source, path, *opts], ['value, path', nested_guard(value, 'value')], nil]
+    when :array
+      _, item = spec #: [:array, TypeGenerator::check]
+      [callee, [source, path, *opts], ['item, path', nested_guard(item, 'item')], nil]
+    else
+      _, const = spec #: [:object, String] | [:objects, String]
+      [callee, [source, path, const, *opts], nil, nil]
     end
   end
+
+  # @rbs spec: TypeGenerator::check
+  # @rbs value: String
+  # @rbs return: TypeGenerator::piece
+  def nested_guard(spec, value) = guard(spec, value, 'path', false, false)
 
   # @rbs nilable: bool
   # @rbs clearable: bool
@@ -302,8 +304,6 @@ module TypeGenerator::Emit
     ["# @rbs return: #{TypeGenerator::RAW_HASH}", 'def to_h', *indent(hash_literal(entries, suffix, 4), 2), 'end']
   end
 
-  # The sentinel is told apart by class because Steep narrows the union on `is_a?` but not on `== :unset`.
-  #
   # @rbs field: TypeGenerator::Field
   # @rbs return: String
   def to_expression(field)
@@ -337,26 +337,34 @@ module TypeGenerator::Emit
     end
   end
 
-  # Conversions stay tagged arrays rather than POROs: they only exist to be pattern-matched here, and array patterns
-  # match the nested shapes (`[:map, [:send, 'to_h']]`) directly.
-  #
   # @rbs conversion: TypeGenerator::conversion?
   # @rbs expression: String
   # @rbs nilable: bool
   # @rbs return: String
   def convert(conversion, expression, nilable)
+    return expression unless conversion
+
     dot = nilable ? '&.' : '.'
-    # Steep 2.1 rejects pattern matching as unsupported syntax and leaves this
-    # case unchecked.
-    case conversion # steep:ignore UnsupportedSyntax
-    in nil then expression
-    in [:call, callee] if nilable then "#{expression}&.then { |value| #{callee}(value) }"
-    in [:call, callee] then "#{callee}(#{expression})"
-    in [:send, method] then "#{expression}#{dot}#{method}"
-    in [:map | :transform_values => method, [:send, inner]] then "#{expression}#{dot}#{method}(&:#{inner})"
-    in [:map | :transform_values => method, inner]
-      "#{expression}#{dot}#{method} { |item| #{convert(inner, 'item', false)} }"
+    case conversion.first
+    when :call
+      _, callee = conversion #: [:call, String]
+      nilable ? "#{expression}&.then { |value| #{callee}(value) }" : "#{callee}(#{expression})"
+    when :send
+      _, method = conversion #: [:send, String]
+      "#{expression}#{dot}#{method}"
+    else
+      method, inner = conversion #: [:map | :transform_values, TypeGenerator::conversion]
+      "#{expression}#{dot}#{method}#{elementwise(inner)}"
     end
+  end
+
+  # @rbs conversion: TypeGenerator::conversion
+  # @rbs return: String
+  def elementwise(conversion)
+    return " { |item| #{convert(conversion, 'item', false)} }" unless conversion.first == :send
+
+    _, method = conversion #: [:send, String]
+    "(&:#{method})"
   end
 
   # @rbs rbs: String
