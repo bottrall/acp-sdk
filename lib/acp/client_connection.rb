@@ -25,7 +25,7 @@ class ACP::ClientConnection
     transport:,
     permission:,
     updates: IGNORE,
-    fs: nil, # rubocop:disable Naming/MethodParameterName -- named after ClientCapabilities#fs
+    fs: nil,
     terminal: nil,
     elicitation: nil,
     mcp_message: nil,
@@ -171,7 +171,7 @@ class ACP::ClientConnection
 
   # @rbs request: ACP::Types::Unstable::SetSessionTitleRequest
   # @rbs return: (ACP::Types::Unstable::SetSessionTitleResponse | ACP::RequestError)
-  def set_session_title(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated session/set_title, not a writer
+  def set_session_title(request)
     parse(ACP::Types::Unstable::SetSessionTitleResponse, @transport.request('session/set_title', request.to_h))
   end
 
@@ -183,7 +183,7 @@ class ACP::ClientConnection
 
   # @rbs request: ACP::Types::Unstable::SetProviderRequest
   # @rbs return: (ACP::Types::Unstable::SetProviderResponse | ACP::RequestError)
-  def set_provider(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated providers/set, not a writer
+  def set_provider(request)
     parse(ACP::Types::Unstable::SetProviderResponse, @transport.request('providers/set', request.to_h))
   end
 
@@ -202,13 +202,13 @@ class ACP::ClientConnection
 
   # @rbs request: ACP::Types::SetSessionModeRequest
   # @rbs return: ACP::Types::SetSessionModeResponse | ACP::RequestError
-  def set_session_mode(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated session/set_mode, not a writer
+  def set_session_mode(request)
     parse(ACP::Types::SetSessionModeResponse, @transport.request('session/set_mode', request.to_h))
   end
 
   # @rbs request: ACP::Types::SetSessionConfigOptionRequest
   # @rbs return: ACP::Types::SetSessionConfigOptionResponse | ACP::RequestError
-  def set_session_config_option(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated session/set_config_option, not a writer
+  def set_session_config_option(request)
     parse(ACP::Types::SetSessionConfigOptionResponse, @transport.request('session/set_config_option', request.to_h))
   end
 

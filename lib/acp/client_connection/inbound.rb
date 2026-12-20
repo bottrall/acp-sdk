@@ -88,7 +88,7 @@ class ACP::ClientConnection::Inbound
   # @rbs return: void
   def initialize(
     elicitations:,
-    fs: nil, # rubocop:disable Naming/MethodParameterName -- named after ClientCapabilities#fs
+    fs: nil,
     terminal: nil,
     elicitation: nil,
     mcp_message: nil,
