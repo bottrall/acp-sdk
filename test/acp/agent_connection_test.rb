@@ -262,7 +262,7 @@ describe ACP::AgentConnection do
       )
     end
 
-    it 'refuses to start without authenticate when only a terminal auth method is advertised' do
+    it 'refuses to start without authenticate when only terminal auth is advertised, since routes precede clients' do
       error = raised(ArgumentError) { start(auth_methods: [terminal_method]) }
 
       assert_equal 'initialize advertises methods the agent lacks: authenticate', error&.message
@@ -405,9 +405,8 @@ describe ACP::AgentConnection do
   end
 
   describe 'schema method coverage' do
-    unsupported = [
-      'proxy/initialize', 'proxy/successor' # the proxy role is deferred by #191
-    ].freeze
+    proxy_role_deferred_by_issue191 = %w[proxy/initialize proxy/successor].freeze
+    unsupported = proxy_role_deferred_by_issue191
     listed = SCHEMA_METHODS.fetch('agentMethods') + SCHEMA_METHODS.fetch('proxyMethods')
 
     define_method(:routed) do
@@ -436,7 +435,7 @@ describe ACP::AgentConnection do
   end
 
   describe 'session/cancel' do
-    it 'logs and drops params that do not parse' do
+    it 'logs and drops params that do not parse, since a notification has no reply to carry the failure' do
       agent = AgentConnectionAgent.new
       start(agent)
       error = ACP::Types.parse(ACP::Types::CancelNotification, {})
@@ -458,7 +457,7 @@ describe ACP::AgentConnection do
   end
 
   describe 'mcp/message' do
-    it 'logs and drops params that do not parse' do
+    it 'logs and drops params that do not parse, since a notification has no reply to carry the failure' do
       agent = AgentConnectionAgent.new(:mcp_message_notification)
       start(agent, capabilities: acp)
       error = ACP::Types.parse(ACP::Types::Unstable::MessageMcpNotification, {})
@@ -669,7 +668,7 @@ describe ACP::AgentConnection do
       assert_same response, new_session(AgentConnectionAgent.new(replies: { new_session: response }))
     end
 
-    it 'defers the session_created hook until after the reply' do
+    it 'defers the session_created hook until after the reply, so the client knows the session id before updates' do
       agent = AgentConnectionAgent.new(:session_created, replies: { new_session: response })
       reply = new_session(agent)
       before = agent.calls.map(&:first)

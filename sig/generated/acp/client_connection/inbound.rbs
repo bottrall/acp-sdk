@@ -38,10 +38,6 @@ class ACP::ClientConnection::Inbound
 
   FS_ROUTES: Array[ACP::ClientConnection::Inbound::Route]
 
-  # The terminal capability is a single bool, so its five routes share one
-  # gate. Their handlers may block for as long as the command runs, so the
-  # transport must serve each request on its own thread for this not to hold
-  # up others.
   TERMINAL_ROUTES: Array[ACP::ClientConnection::Inbound::Route]
 
   # @dynamic mcp_advertised=

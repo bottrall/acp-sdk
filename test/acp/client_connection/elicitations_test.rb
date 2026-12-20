@@ -23,7 +23,7 @@ describe ACP::ClientConnection::Elicitations do
       )
     end
 
-    it 'delivers the completion of a registered id to the handler once' do
+    it 'delivers the completion of a registered id to the handler once, since the spec ignores a repeated one' do
       completions = []
       elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(completions), logger: FakeLogger.new)
       elicitations.register('e1')
@@ -32,7 +32,7 @@ describe ACP::ClientConnection::Elicitations do
       assert_equal %w[e1], completions.map(&:elicitation_id)
     end
 
-    it 'ignores the completion of an unregistered id' do
+    it 'ignores the completion of an unregistered id, as the spec requires' do
       completions = []
       elicitations = ACP::ClientConnection::Elicitations.new(handler: handler(completions), logger: FakeLogger.new)
       elicitations.register('e1')

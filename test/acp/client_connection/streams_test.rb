@@ -176,17 +176,16 @@ describe ACP::ClientConnection::Streams do
       assert_raises(IOError) { within { engine.stream('s1', 'session/prompt', {}) { nil } } }
     end
 
-    it 'frees the session when the sender raises' do
+    it 'frees the session when the sender raises, so the next stream raises that error, not the already-open one' do
       engine = failing_streams
       raised(IOError) { within { engine.stream('s1', 'session/prompt', {}) { nil } } }
 
-      # A session still held would return the already-open error instead.
       assert_raises(IOError) { within { engine.stream('s1', 'session/prompt', {}) { nil } } }
     end
   end
 
   describe 'dispatch' do
-    it 'logs and drops a malformed notification' do
+    it 'logs and drops a malformed notification, which has no reply to carry the failure' do
       logger = FakeLogger.new
       handled = []
       engine = streams(updates: ->(n) { handled << n }, logger:)
@@ -284,7 +283,7 @@ describe ACP::ClientConnection::Streams do
       assert_same answer, reply
     end
 
-    it "re-raises the handler's error to its caller" do
+    it "re-raises the handler's error to its caller, as if the handler ran on the serve thread" do
       failure = RuntimeError.new('handler failed')
       engine = streams(permission: ->(_request) { raise failure })
       error = raised(RuntimeError) { within { engine.request_permission(permission_request) } }
@@ -303,7 +302,7 @@ describe ACP::ClientConnection::Streams do
   end
 
   describe 'cancel' do
-    it 'answers a pending permission request with the cancelled outcome and lets its handler finish' do
+    it 'answers a pending permission request cancelled, as the spec requires, and lets its handler finish' do
       entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new }
       engine = streams(permission: held_permission(entered, gates))
@@ -341,8 +340,8 @@ describe ACP::ClientConnection::Streams do
       second = Thread.new { engine.request_permission(permission_request('s1', 'c2')) }
       within { entered.pop }
       gates['c1'] << true
-      # Joining the handler thread waits for it to unregister its request.
-      first_reply = within { first_handler.join && first.value }
+      within { first_handler.join }
+      first_reply = within { first.value }
       engine.cancel('s1')
 
       assert_equal ['c1', cancelled.to_h], [first_reply.outcome.option_id, within { second.value }.to_h]

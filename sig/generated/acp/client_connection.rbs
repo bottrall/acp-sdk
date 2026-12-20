@@ -36,9 +36,6 @@ class ACP::ClientConnection
   # @rbs return: Thread
   def start: () -> Thread
 
-  # Ruby reserves initialize for the constructor, so the initialize request is
-  # sent by connect.
-  #
   # @rbs request: ACP::Types::InitializeRequest
   # @rbs return: ACP::Types::InitializeResponse | ACP::RequestError
   def connect: (ACP::Types::InitializeRequest request) -> (ACP::Types::InitializeResponse | ACP::RequestError)
@@ -61,9 +58,6 @@ class ACP::ClientConnection
   # @rbs return: ACP::Types::ListSessionsResponse | ACP::RequestError
   def list_sessions: (ACP::Types::ListSessionsRequest request) -> (ACP::Types::ListSessionsResponse | ACP::RequestError)
 
-  # The agent does not replay history on resume, so unlike load_session there
-  # is nothing to stream and no block is taken.
-  #
   # @rbs request: ACP::Types::ResumeSessionRequest
   # @rbs return: ACP::Types::ResumeSessionResponse | ACP::RequestError
   def resume_session: (ACP::Types::ResumeSessionRequest request) -> (ACP::Types::ResumeSessionResponse | ACP::RequestError)
@@ -112,10 +106,6 @@ class ACP::ClientConnection
   # @rbs return: (ACP::Types::Unstable::DisableProviderResponse | ACP::RequestError)
   def disable_provider: (ACP::Types::Unstable::DisableProviderRequest request) -> (ACP::Types::Unstable::DisableProviderResponse | ACP::RequestError)
 
-  # The spec requires a pending session/request_permission to be answered with
-  # the cancelled outcome once the turn is cancelled. The notification goes
-  # first so the wire order is cancel, then the cancelled replies.
-  #
   # @rbs notification: ACP::Types::CancelNotification
   # @rbs return: void
   def cancel_session: (ACP::Types::CancelNotification notification) -> void
@@ -124,9 +114,6 @@ class ACP::ClientConnection
   # @rbs return: ACP::Types::SetSessionModeResponse | ACP::RequestError
   def set_session_mode: (ACP::Types::SetSessionModeRequest request) -> (ACP::Types::SetSessionModeResponse | ACP::RequestError)
 
-  # The reply carries the session's complete option list, so it replaces any
-  # state held from an earlier reply rather than merging into it.
-  #
   # @rbs request: ACP::Types::SetSessionConfigOptionRequest
   # @rbs return: ACP::Types::SetSessionConfigOptionResponse | ACP::RequestError
   def set_session_config_option: (ACP::Types::SetSessionConfigOptionRequest request) -> (ACP::Types::SetSessionConfigOptionResponse | ACP::RequestError)
@@ -143,15 +130,11 @@ class ACP::ClientConnection
   # @rbs return: (ACP::Types::Unstable::AuthStatusResponse | ACP::RequestError)
   def auth_status: (ACP::Types::Unstable::AuthStatusRequest request) -> (ACP::Types::Unstable::AuthStatusResponse | ACP::RequestError)
 
-  # Extension methods have no schema to parse the result into.
-  #
   # @rbs method: String
   # @rbs params: untyped
   # @rbs return: (Hash[String, untyped] | ACP::RequestError)
   def ext_request: (String method, ?untyped params) -> (Hash[String, untyped] | ACP::RequestError)
 
-  # Always false off a handler thread.
-  #
   # @rbs return: bool
   def cancelled?: () -> bool
 
@@ -160,10 +143,6 @@ class ACP::ClientConnection
   # @rbs return: void
   def ext_notify: (String method, ?untyped params) -> void
 
-  # Unlike the mcp/message serve route, this send is not gated: a notification
-  # has no reply to carry a refusal, and the agent drops what it did not
-  # advertise.
-  #
   # @rbs notification: ACP::Types::Unstable::MessageMcpNotification
   # @rbs return: void
   def mcp_message_notification: (ACP::Types::Unstable::MessageMcpNotification notification) -> void

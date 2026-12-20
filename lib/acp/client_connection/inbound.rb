@@ -36,10 +36,6 @@ class ACP::ClientConnection::Inbound
     )
   ].freeze #: Array[ACP::ClientConnection::Inbound::Route]
 
-  # The terminal capability is a single bool, so its five routes share one
-  # gate. Their handlers may block for as long as the command runs, so the
-  # transport must serve each request on its own thread for this not to hold
-  # up others.
   TERMINAL_ROUTES = [
     Route.new(
       rpc_method: 'terminal/create',
@@ -143,11 +139,8 @@ class ACP::ClientConnection::Inbound
   # @rbs return: ^(untyped) -> untyped
   def serve(route, handler)
     lambda do |params|
-      # The routes are registered at start, before connect advertises the
-      # capabilities, so each one refuses until then.
       next ACP::RequestError.unadvertised(route.capability) unless ACP::Protocol.advertised?(@capabilities, route.path)
 
-      # Safe: advertise refuses an advertised capability no handler serves.
       parsed(route.type, params) { |request| handler.public_send(route.handler_method, request) }
     end
   end
@@ -193,10 +186,6 @@ class ACP::ClientConnection::Inbound
   # @rbs return: Hash[String, ^(untyped) -> untyped]
   def mcp_requests
     handler = @mcp_message
-    # Registered only when a handler serves it: unlike the fs and terminal gates,
-    # the mcp gate reads the agent's advertisement, so nothing forces an
-    # advertised request to have a handler. The route references the unstable
-    # types, so it needs the caller's `require 'acp/types/unstable'` too.
     return {} unless handler && ACP::Types.unstable_enabled?
 
     route = lambda do |params|
@@ -216,7 +205,6 @@ class ACP::ClientConnection::Inbound
 
       mode = request.mode
       @elicitations.register(mode.elicitation_id) if mode.is_a?(ACP::Types::CreateElicitationRequest::Mode::Url)
-      # Safe: advertise refuses an advertised mode no handler serves.
       handler = @elicitation #: ACP::ClientConnection::_Elicitation
       handler.create_elicitation(request)
     end
@@ -226,8 +214,6 @@ class ACP::ClientConnection::Inbound
   # @rbs return: ACP::RequestError?
   def elicitation_refusal(request)
     modes = @capabilities&.elicitation
-    # An unadvertised mode answers -32602 rather than -32601: the spec gives
-    # elicitation its mode in the params.
     case request.mode
     when ACP::Types::CreateElicitationRequest::Mode::Form
       ACP::RequestError.unadvertised_mode('elicitation.form') unless modes&.form

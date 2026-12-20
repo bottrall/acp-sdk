@@ -66,7 +66,7 @@ describe ACP::AgentConnection::OptionalRoute do
       assert_equal [true, false], [route.routed?(advertised, Object.new), route.routed?(unadvertised, defining)]
     end
 
-    it 'follows whether the agent defines the method for a per-session method' do
+    it 'follows whether the agent defines a per-session method, which sessions offer rather than initialize' do
       response = response_class.new(nil)
       route = build.call(nil)
 

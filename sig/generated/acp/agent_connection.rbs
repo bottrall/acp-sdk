@@ -48,8 +48,6 @@ class ACP::AgentConnection
   # @rbs return: Hash[String, ^(untyped) -> void]
   def notifications: (ACP::AgentConnection::_Agent agent) -> Hash[String, ^(untyped) -> void]
 
-  # A notification has no reply to carry a parse failure.
-  #
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs params: untyped
   # @rbs return: void
@@ -58,8 +56,6 @@ class ACP::AgentConnection
   # @rbs return: bool
   def mcp_acp_advertised?: () -> bool
 
-  # A notification has no reply to carry a parse failure.
-  #
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs params: untyped
   # @rbs return: void
@@ -94,9 +90,6 @@ class ACP::AgentConnection
   # @rbs return: bool
   def terminal_auth_method?: (ACP::Types::AuthMethod::t method) -> bool
 
-  # session_created runs after the reply because the client must know the
-  # session id before updates for it (e.g. available commands) arrive.
-  #
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs request: ACP::Types::NewSessionRequest
   # @rbs return: (ACP::Types::NewSessionResponse | ACP::RequestError | ACP::Transport::Reply)
