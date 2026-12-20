@@ -14,10 +14,20 @@ AllCops:
   # The oldest Ruby the gemspec supports.
   TargetRubyVersion: 3.3
 
-Naming/MethodParameterName:
+Naming/AccessorMethodName:
   Exclude:
-    # Parameter names come from the schema's property names.
-    - "lib/acp/types/**/*"
+    # Its request methods are named after the protocol's methods (session/set_mode is set_session_mode): each sends
+    # a request and returns the response, so a `set_` name isn't a writer.
+    - lib/acp/client_connection.rb
+
+Naming/MethodParameterName:
+  inherit_mode:
+    merge:
+      - AllowedNames
+  # The schema names the file-system capability `fs` (ClientCapabilities#fs): the generated types take it as a
+  # keyword, and so does ClientConnection for that capability's handler.
+  AllowedNames:
+    - fs
 
 Bottrall/NoMocking:
   OwnedNamespaces:
