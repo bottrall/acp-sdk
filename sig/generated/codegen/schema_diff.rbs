@@ -1,8 +1,6 @@
 # Generated from codegen/schema_diff.rb with RBS::Inline
 
 module SchemaDiff
-  # Upstream words its capability gates as "Agents MUST only send this update
-  # when…", "MUST NOT send … unless…" or "SHOULD only send it when…".
   SEND_RULE: ::Regexp
 
   class Edition < Data

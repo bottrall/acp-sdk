@@ -60,7 +60,7 @@ describe TypeGenerator::Plan do
                    (plan.files(stable, unstable).keys - plan.files(stable).keys).sort
     end
 
-    it 'leaves the stable files identical when given an unstable schema' do
+    it 'leaves the stable files identical when given an unstable schema, so opting in changes no stable class' do
       files = plan.files(stable)
 
       assert_equal files, plan.files(stable, unstable).slice(*files.keys)
@@ -153,7 +153,7 @@ describe TypeGenerator::Plan do
   end
 
   describe '.opt_in_file' do
-    it 'requires every path without its extension, classes before aliases' do
+    it 'requires every path without its extension, classes before aliases, as an alias evaluates its target' do
       file = plan.opt_in_file(%w[unstable/a.rb unstable/b.rb unstable/c.rb], %w[unstable/a.rb])
 
       assert_equal %w[unstable/b unstable/c unstable/a], requires(file.fetch('unstable.rb'))
@@ -168,7 +168,7 @@ describe TypeGenerator::Plan do
 
   describe '.generate' do
     let(:ungenerated) { schema({ 'Vessel' => vessel, 'Mug' => object('Step'), 'Step' => object }, twins: %w[Step]) }
-    let(:flattened) { TypeGenerator::FLATTENED_UNION_ATTRS.keys.first }
+    let(:flattened) { TypeGenerator::RUST_SDK_FLATTENED_UNION_ATTRS.keys.first }
     let(:mode) do
       object(
         oneOf: [
@@ -202,8 +202,6 @@ describe TypeGenerator::Plan do
       plain = TypeGenerator::Resolve.definition_files(nesting, 'Vessel').to_h
       files, = plan.generate(nesting, %w[Vessel])
 
-      # Unless subsuming changes the resolution, this passes whichever schema
-      # plan resolved against.
       assert_equal [true, union], [union != plain, files.slice(*union.keys)]
     end
 
@@ -214,14 +212,13 @@ describe TypeGenerator::Plan do
       nested = resolved.to_h.except(own)
       files, = plan.generate(nesting, %w[Vessel])
 
-      # Without nested union files there is nothing for plan to keep.
       assert_equal [true, nested.merge(own => content)], [nested.any?, files.slice(own, *nested.keys)]
     end
 
     it 'keeps the nested union files of a def it does not generate when a variant it generates subsumes it' do
       files, = plan.generate(unstable_variant, %w[Vessel])
 
-      assert_includes files.keys, "unstable/vessel/cup/#{TypeGenerator::FLATTENED_UNION_ATTRS.fetch(flattened)}.rb"
+      assert_includes files.keys, "unstable/vessel/cup/#{TypeGenerator::RUST_SDK_FLATTENED_UNION_ATTRS.fetch(flattened)}.rb"
     end
 
     it 'emits nothing for a def it generates when a variant it does not generate subsumes it' do
@@ -230,7 +227,7 @@ describe TypeGenerator::Plan do
       assert_empty files
     end
 
-    it 'emits a def one variant class subsumes as an alias of that variant' do
+    it "emits a def one variant class subsumes as an alias of that variant, whose to_h stamps the def's tag" do
       pass = schema({ 'Vessel' => vessel, 'Mug' => object })
       files, = plan.generate(pass, %w[Vessel])
 

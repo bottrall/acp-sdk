@@ -106,7 +106,6 @@ class EchoAgent
     ACP::Types::ListSessionsResponse.new(sessions: infos)
   end
 
-  # Resume must not replay history, so the response carries no updates.
   def resume_session(request)
     return NOT_FOUND unless find(request.session_id)
 
@@ -209,14 +208,13 @@ class EchoAgent
     terminal = @client.create_terminal(ACP::Types::CreateTerminalRequest.new(session_id:, command:, args:))
     return terminal if terminal.is_a?(ACP::RequestError)
 
-    output = finish(session_id, terminal.terminal_id)
+    output = read_and_release(session_id, terminal.terminal_id)
     return output if output.is_a?(ACP::RequestError)
 
     echo(session_id, [ACP::Types::ContentBlock::Text.new(text: output.output)])
   end
 
-  # ACP leaves releasing a terminal to the agent, even when waiting on it fails.
-  def finish(session_id, terminal_id)
+  def read_and_release(session_id, terminal_id)
     status = @client.wait_for_terminal_exit(ACP::Types::WaitForTerminalExitRequest.new(session_id:, terminal_id:))
     output =
       if status.is_a?(ACP::RequestError) then status
