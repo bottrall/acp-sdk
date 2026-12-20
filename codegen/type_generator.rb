@@ -215,7 +215,7 @@ module TypeGenerator
     end
 
     # @rbs return: Array[[Hash[String, untyped], String]]
-    def all = [*tagged, *untagged]
+    def all = tagged + untagged
   end
 
   Dispatch = Data.define(

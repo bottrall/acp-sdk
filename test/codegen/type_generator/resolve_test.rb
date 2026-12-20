@@ -461,13 +461,13 @@ describe TypeGenerator::Resolve do
     end
 
     it "passes one_of the item check of the union's array option" do
-      classes = [*TypeGenerator::RUBY_CLASSES.fetch('boolean'), *array_class]
+      classes = TypeGenerator::RUBY_CLASSES.fetch('boolean') + array_class
 
       assert_equal [:one_of, classes, [:string]], union(*maybe_tags.fetch('anyOf')).check
     end
 
     it 'passes one_of no item check for an array option whose items carry none' do
-      assert_equal unconverted("#{string} | Array[untyped]", [:one_of, [*string_class, *array_class], nil]),
+      assert_equal unconverted("#{string} | Array[untyped]", [:one_of, string_class + array_class, nil]),
                    facets(union({ 'type' => 'string' }, { 'type' => 'array', 'items' => {} }))
     end
   end

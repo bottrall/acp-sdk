@@ -84,7 +84,7 @@ module TypeGenerator::Plan
   # @rbs return: Hash[String, String]
   def opt_in_file(paths, aliases)
     classes, alias_files = paths.partition { |path| !aliases.include?(path) }
-    requires = [*classes, *alias_files].map { |path| "require_relative '#{path.delete_suffix('.rb')}'" }
+    requires = (classes + alias_files).map { |path| "require_relative '#{path.delete_suffix('.rb')}'" }
     { 'unstable.rb' => <<~RUBY }
       # frozen_string_literal: true
 
