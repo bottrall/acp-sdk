@@ -100,7 +100,7 @@ describe ACP::Transport::Stdio do
       assert_same @reader, @reader.join(2)
     end
 
-    it 'leaves a handler still running at EOF uncancelled, to finish and answer' do
+    it 'leaves a handler still running at EOF uncancelled, to finish and answer, because embedders rely on it' do
       release = Thread::Queue.new
       wait = ->(_) { release.pop.then { { 'cancelled' => @transport.cancellation.cancelled? } } }
       start(requests: { 'wait' => wait })
@@ -575,6 +575,18 @@ describe ACP::Transport::Stdio do
         [echo_reply(1), [:error, 'reply after callback raised RuntimeError: kaboom']],
         [receive_message, @logger.pop]
       )
+    end
+
+    it 'keeps serving a request until its Reply\'s after callback returns' do
+      release = Thread::Queue.new
+      after = -> { release.pop }
+      start(requests: { 'echo' => ->(params) { ACP::Transport::Reply.new(result: params, after:) } })
+      send_message(echo_request(1))
+      receive_message
+      serving = @transport.serving_ids
+      release << true
+
+      assert_equal [1], serving
     end
 
     it 'answers with the error a handler returns' do

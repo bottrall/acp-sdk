@@ -28,19 +28,13 @@ class ACP::ClientConnection::Streams
     @pending_permissions = {}
   end
 
-  # The request waits on its own thread so the caller's thread can yield each
-  # update as it arrives. The reader thread queues an update before it settles
-  # a reply sent after it, so the queue closes only after the last one.
-  #
   # @rbs session_id: String
   # @rbs method: String
   # @rbs params: Hash[String, untyped]
-  # @rbs &block: (ACP::Types::SessionUpdate::t) -> void
+  # @rbs &: (ACP::Types::SessionUpdate::t) -> void
   # @rbs return: (Hash[String, untyped] | ACP::RequestError)
   def stream(session_id, method, params, &)
     queue = Thread::Queue.new
-    # The check and the insert share one lock acquisition so a concurrent
-    # stream cannot register between them.
     claimed = @lock.synchronize do
       if @streams.key?(session_id)
         false
@@ -57,7 +51,10 @@ class ACP::ClientConnection::Streams
     requester = Thread.new do
       @sender.request(method, params)
     ensure
-      @lock.synchronize { @streams.delete(session_id)&.close }
+      @lock.synchronize do
+        @streams.delete(session_id)
+        queue.close
+      end
     end
     while (update = queue.pop)
       yield update
@@ -65,10 +62,6 @@ class ACP::ClientConnection::Streams
     requester.value
   end
 
-  # Pushes under the lock so a stream cannot close its queue between the
-  # lookup and the push. A malformed notification has no reply to carry the
-  # failure.
-  #
   # @rbs params: untyped
   # @rbs return: void
   def dispatch(params)
@@ -81,10 +74,6 @@ class ACP::ClientConnection::Streams
     end
   end
 
-  # The handler runs on its own thread so a cancelled request is answered
-  # without waiting for it, and whatever it returns after that is pushed to a
-  # queue nobody reads.
-  #
   # @rbs params: untyped
   # @rbs return: (ACP::Types::RequestPermissionResponse | ACP::RequestError)
   def request_permission(params)
@@ -93,8 +82,6 @@ class ACP::ClientConnection::Streams
 
     replies = Thread::Queue.new
     register_permission(request.session_id, replies)
-    # The handler runs on the transport's serve thread, so the serving
-    # identity must be carried over for cancelled? to see the cancel there.
     serving = @sender.cancellation
     Thread.new do
       ACP::Transport::Cancellation.current = serving
@@ -107,19 +94,11 @@ class ACP::ClientConnection::Streams
       unregister_permission(request.session_id, replies)
     end
     settled = replies.pop
-    # A handler answers with a response or an ACP::RequestError, neither of
-    # them an exception, so one on the queue was raised. Re-raised so the
-    # transport's invoke turns it into an error reply, as it would if the
-    # handler ran on the serve thread itself.
     raise settled if settled.is_a?(StandardError)
 
     settled
   end
 
-  # The spec requires a pending session/request_permission to be answered with
-  # the cancelled outcome once the turn is cancelled, so every queue registered
-  # for the session gets one before this returns.
-  #
   # @rbs session_id: String
   # @rbs return: void
   def cancel(session_id)

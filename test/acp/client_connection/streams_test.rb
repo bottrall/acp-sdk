@@ -53,13 +53,15 @@ describe ACP::ClientConnection::Streams do
     }
   end
 
-  def held_permission(entered, gates)
-    lambda do |request|
+  def held_permission(gates)
+    entered = Thread::Queue.new
+    permission = lambda do |request|
       tool_call_id = request.tool_call.tool_call_id
       entered << Thread.current
       gates.fetch(tool_call_id).pop
       choose(tool_call_id)
     end
+    [permission, entered]
   end
 
   def streams(
@@ -176,17 +178,16 @@ describe ACP::ClientConnection::Streams do
       assert_raises(IOError) { within { engine.stream('s1', 'session/prompt', {}) { nil } } }
     end
 
-    it 'frees the session when the sender raises' do
+    it 'frees the session when the sender raises, so the next stream raises that error, not the already-open one' do
       engine = failing_streams
       raised(IOError) { within { engine.stream('s1', 'session/prompt', {}) { nil } } }
 
-      # A session still held would return the already-open error instead.
       assert_raises(IOError) { within { engine.stream('s1', 'session/prompt', {}) { nil } } }
     end
   end
 
   describe 'dispatch' do
-    it 'logs and drops a malformed notification' do
+    it 'logs and drops a malformed notification, which has no reply to carry the failure' do
       logger = FakeLogger.new
       handled = []
       engine = streams(updates: ->(n) { handled << n }, logger:)
@@ -284,7 +285,7 @@ describe ACP::ClientConnection::Streams do
       assert_same answer, reply
     end
 
-    it "re-raises the handler's error to its caller" do
+    it "re-raises the handler's error to its caller, as if the handler ran on the serve thread" do
       failure = RuntimeError.new('handler failed')
       engine = streams(permission: ->(_request) { raise failure })
       error = raised(RuntimeError) { within { engine.request_permission(permission_request) } }
@@ -303,10 +304,10 @@ describe ACP::ClientConnection::Streams do
   end
 
   describe 'cancel' do
-    it 'answers a pending permission request with the cancelled outcome and lets its handler finish' do
-      entered = Thread::Queue.new
+    it 'answers a pending permission request cancelled, as the spec requires, and lets its handler finish' do
       gates = { 'c1' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      permission, entered = held_permission(gates)
+      engine = streams(permission:)
       asking = Thread.new { engine.request_permission(permission_request) }
       handler = within { entered.pop }
       engine.cancel('s1')
@@ -319,9 +320,9 @@ describe ACP::ClientConnection::Streams do
     end
 
     it 'answers every pending permission request of the session' do
-      entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new, 'c2' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      permission, entered = held_permission(gates)
+      engine = streams(permission:)
       asking = gates.keys.map { |id| Thread.new { engine.request_permission(permission_request('s1', id)) } }
       within { asking.each { entered.pop } }
       engine.cancel('s1')
@@ -333,16 +334,16 @@ describe ACP::ClientConnection::Streams do
     end
 
     it 'still answers a pending request after another of the session was answered by its handler' do
-      entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new, 'c2' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      permission, entered = held_permission(gates)
+      engine = streams(permission:)
       first = Thread.new { engine.request_permission(permission_request('s1', 'c1')) }
       first_handler = within { entered.pop }
       second = Thread.new { engine.request_permission(permission_request('s1', 'c2')) }
       within { entered.pop }
       gates['c1'] << true
-      # Joining the handler thread waits for it to unregister its request.
-      first_reply = within { first_handler.join && first.value }
+      within { first_handler.join }
+      first_reply = within { first.value }
       engine.cancel('s1')
 
       assert_equal ['c1', cancelled.to_h], [first_reply.outcome.option_id, within { second.value }.to_h]
@@ -351,9 +352,9 @@ describe ACP::ClientConnection::Streams do
     end
 
     it 'leaves the pending requests of other sessions to their handlers' do
-      entered = Thread::Queue.new
       gates = { 'c1' => Thread::Queue.new }
-      engine = streams(permission: held_permission(entered, gates))
+      permission, entered = held_permission(gates)
+      engine = streams(permission:)
       asking = Thread.new { engine.request_permission(permission_request('s1')) }
       within { entered.pop }
       engine.cancel('s2')

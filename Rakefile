@@ -10,10 +10,15 @@ require_relative 'codegen/schema_diff'
 require_relative 'codegen/type_generator'
 
 GEMSPEC = 'acp-sdk.gemspec'
+CODEGEN_SIGNATURES = %r{\Asig/[^/]+/codegen/}
+
+requested_tests = ENV.delete('TEST')&.split(',')
+whole_suite = requested_tests.nil? && !ENV.key?('TESTOPTS')
 
 Rake::TestTask.new(:test) do |t|
   t.libs << 'test' << 'lib'
-  t.test_files = FileList['test/**/*_test.rb']
+  t.test_files = FileList[*(requested_tests || 'test/**/*_test.rb')]
+  t.ruby_opts << '-rsupport/coverage' if whole_suite
   t.warning = false
 end
 
@@ -30,7 +35,6 @@ def write_types(dir)
   end
 end
 
-# Starting empty drops a deleted file's signatures.
 def write_signatures(output)
   FileUtils.rm_rf(output)
   FileUtils.mkdir_p(output)
@@ -43,7 +47,7 @@ task generate: %w[generate:types generate:rbs]
 namespace :generate do
   desc 'Generate lib/acp/types from schema/schema.json and schema/schema.unstable.json'
   task :types do
-    stale = Dir.children('lib/acp/types') - TypeGenerator::SUPPORT_FILES
+    stale = Dir.children('lib/acp/types') - TypeGenerator::HAND_WRITTEN_FILES
     stale.each { |entry| rm_rf File.join('lib/acp/types', entry), verbose: false }
     write_types('lib/acp/types')
   end
@@ -62,8 +66,6 @@ namespace :generate do
   end
 end
 
-# A schema directory from before this repo vendored meta.json and VERSION reads
-# as listing no methods and naming no version.
 def read_optional(path, missing)
   File.exist?(path) ? File.read(path) : missing
 end
@@ -95,7 +97,7 @@ namespace :types do
   task :check do
     Dir.mktmpdir('types-check') do |dir|
       write_types(dir)
-      TypeGenerator::SUPPORT_FILES.each { |f| FileUtils.cp("lib/acp/types/#{f}", dir) }
+      TypeGenerator::HAND_WRITTEN_FILES.each { |f| FileUtils.cp("lib/acp/types/#{f}", dir) }
       sh "diff -ru lib/acp/types #{dir}" do |ok, _|
         abort 'lib/acp/types is out of date; run bin/generate and commit the result' unless ok
       end
@@ -140,9 +142,6 @@ end
 namespace :steep do
   desc 'Type-check with Steep'
   task :check do
-    # --no-daemon: Steep 2.1 otherwise routes the check through whatever
-    # language server holds the project socket, including orphaned ones,
-    # which can hang or report stale results.
     sh "steep check --no-daemon #{ENV.fetch('STEEP_OPTS', '')}".strip
   end
 end
@@ -158,8 +157,7 @@ end
 desc 'Build the gem into pkg/, then install it into an empty GEM_HOME and check it loads'
 task :build do
   spec = Gem::Specification.load(GEMSPEC)
-  # The gemspec leaves out the codegen/ signatures on purpose.
-  shippable = Dir['lib/**/*.rb', 'sig/**/*.rbs'].grep_v(%r{\Asig/[^/]+/codegen/})
+  shippable = Dir['lib/**/*.rb', 'sig/**/*.rbs'].grep_v(CODEGEN_SIGNATURES)
   missing = shippable - spec.files
   abort "#{GEMSPEC} leaves out #{missing.join(', ')}" unless missing.empty?
 
@@ -169,11 +167,7 @@ task :build do
 
   Dir.mktmpdir('install', 'tmp') do |dir|
     gem_home = File.expand_path(dir)
-    # The empty GEM_HOME receives only the built gem; its dependencies resolve
-    # from the bundle's gem path, so --local never reaches the network.
     env = { 'GEM_HOME' => gem_home, 'GEM_PATH' => [gem_home, *Gem.path].join(File::PATH_SEPARATOR) }
-    # Eager loading fails on a file that needs one the gem doesn't ship. The
-    # unstable types are outside Zeitwerk, so they're required on their own.
     check = <<~RUBY
       require 'acp/sdk'
       spec = Gem.loaded_specs.fetch('acp-sdk')

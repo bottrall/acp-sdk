@@ -25,7 +25,7 @@ class ACP::ClientConnection
     transport:,
     permission:,
     updates: IGNORE,
-    fs: nil, # rubocop:disable Naming/MethodParameterName -- named after ClientCapabilities#fs
+    fs: nil,
     terminal: nil,
     elicitation: nil,
     mcp_message: nil,
@@ -75,9 +75,6 @@ class ACP::ClientConnection
     )
   end
 
-  # Ruby reserves initialize for the constructor, so the initialize request is
-  # sent by connect.
-  #
   # @rbs request: ACP::Types::InitializeRequest
   # @rbs return: ACP::Types::InitializeResponse | ACP::RequestError
   def connect(request)
@@ -86,8 +83,6 @@ class ACP::ClientConnection
     response = parse(ACP::Types::InitializeResponse, result)
     return response if response.is_a?(ACP::RequestError)
 
-    # Safe: parse only calls from_h on a Hash, and its RequestError answer
-    # short-circuited above.
     reply = result #: Hash[String, untyped]
     agent_capabilities = reply['agentCapabilities'] || {}
     @inbound.mcp_advertised = ACP::Protocol.mcp_acp_advertised?(agent_capabilities)
@@ -107,14 +102,14 @@ class ACP::ClientConnection
   end
 
   # @rbs request: ACP::Types::PromptRequest
-  # @rbs &block: (ACP::Types::SessionUpdate::t) -> void
+  # @rbs &: (ACP::Types::SessionUpdate::t) -> void
   # @rbs return: ACP::Types::PromptResponse | ACP::RequestError
   def prompt_session(request, &)
     parse(ACP::Types::PromptResponse, @streams.stream(request.session_id, 'session/prompt', request.to_h, &))
   end
 
   # @rbs request: ACP::Types::LoadSessionRequest
-  # @rbs &block: (ACP::Types::SessionUpdate::t) -> void
+  # @rbs &: (ACP::Types::SessionUpdate::t) -> void
   # @rbs return: ACP::Types::LoadSessionResponse | ACP::RequestError
   def load_session(request, &)
     parse(ACP::Types::LoadSessionResponse, @streams.stream(request.session_id, 'session/load', request.to_h, &))
@@ -126,9 +121,6 @@ class ACP::ClientConnection
     parse(ACP::Types::ListSessionsResponse, @transport.request('session/list', request.to_h))
   end
 
-  # The agent does not replay history on resume, so unlike load_session there
-  # is nothing to stream and no block is taken.
-  #
   # @rbs request: ACP::Types::ResumeSessionRequest
   # @rbs return: ACP::Types::ResumeSessionResponse | ACP::RequestError
   def resume_session(request)
@@ -179,7 +171,7 @@ class ACP::ClientConnection
 
   # @rbs request: ACP::Types::Unstable::SetSessionTitleRequest
   # @rbs return: (ACP::Types::Unstable::SetSessionTitleResponse | ACP::RequestError)
-  def set_session_title(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated session/set_title, not a writer
+  def set_session_title(request)
     parse(ACP::Types::Unstable::SetSessionTitleResponse, @transport.request('session/set_title', request.to_h))
   end
 
@@ -191,7 +183,7 @@ class ACP::ClientConnection
 
   # @rbs request: ACP::Types::Unstable::SetProviderRequest
   # @rbs return: (ACP::Types::Unstable::SetProviderResponse | ACP::RequestError)
-  def set_provider(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated providers/set, not a writer
+  def set_provider(request)
     parse(ACP::Types::Unstable::SetProviderResponse, @transport.request('providers/set', request.to_h))
   end
 
@@ -201,10 +193,6 @@ class ACP::ClientConnection
     parse(ACP::Types::Unstable::DisableProviderResponse, @transport.request('providers/disable', request.to_h))
   end
 
-  # The spec requires a pending session/request_permission to be answered with
-  # the cancelled outcome once the turn is cancelled. The notification goes
-  # first so the wire order is cancel, then the cancelled replies.
-  #
   # @rbs notification: ACP::Types::CancelNotification
   # @rbs return: void
   def cancel_session(notification)
@@ -214,16 +202,13 @@ class ACP::ClientConnection
 
   # @rbs request: ACP::Types::SetSessionModeRequest
   # @rbs return: ACP::Types::SetSessionModeResponse | ACP::RequestError
-  def set_session_mode(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated session/set_mode, not a writer
+  def set_session_mode(request)
     parse(ACP::Types::SetSessionModeResponse, @transport.request('session/set_mode', request.to_h))
   end
 
-  # The reply carries the session's complete option list, so it replaces any
-  # state held from an earlier reply rather than merging into it.
-  #
   # @rbs request: ACP::Types::SetSessionConfigOptionRequest
   # @rbs return: ACP::Types::SetSessionConfigOptionResponse | ACP::RequestError
-  def set_session_config_option(request) # rubocop:disable Naming/AccessorMethodName -- wire-mandated session/set_config_option, not a writer
+  def set_session_config_option(request)
     parse(ACP::Types::SetSessionConfigOptionResponse, @transport.request('session/set_config_option', request.to_h))
   end
 
@@ -245,8 +230,6 @@ class ACP::ClientConnection
     parse(ACP::Types::Unstable::AuthStatusResponse, @transport.request('auth/status', request.to_h))
   end
 
-  # Extension methods have no schema to parse the result into.
-  #
   # @rbs method: String
   # @rbs params: untyped
   # @rbs return: (Hash[String, untyped] | ACP::RequestError)
@@ -255,8 +238,6 @@ class ACP::ClientConnection
     @transport.request(method, params)
   end
 
-  # Always false off a handler thread.
-  #
   # @rbs return: bool
   def cancelled?
     !!@transport.cancellation&.cancelled?
@@ -270,10 +251,6 @@ class ACP::ClientConnection
     @transport.notify(method, params)
   end
 
-  # Unlike the mcp/message serve route, this send is not gated: a notification
-  # has no reply to carry a refusal, and the agent drops what it did not
-  # advertise.
-  #
   # @rbs notification: ACP::Types::Unstable::MessageMcpNotification
   # @rbs return: void
   def mcp_message_notification(notification)

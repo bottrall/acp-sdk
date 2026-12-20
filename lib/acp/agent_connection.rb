@@ -99,20 +99,18 @@ class ACP::AgentConnection
     @factory = factory
   end
 
+  # @rbs unstable: bool
   # @rbs return: Thread
-  def start
+  def start(unstable: ACP::Types.unstable_enabled?)
     client = ACP::AgentConnection::Client.new(
       peer: @transport,
       mcp_advertised: mcp_acp_advertised?,
       auth_status_advertised: ACP::Protocol.advertised?(@capabilities, %i[auth status])
     )
     agent = @factory.call(client)
-    routes = OPTIONAL_ROUTES + unstable_routes
-    # Routes are fixed before a client connects, so the check sees the
-    # unfiltered auth methods: a terminal-capable client still needs
-    # authenticate routed.
-    response = initialize_response(@auth_methods)
-    missing = routes.select { |route| route.advertised?(response) && !agent.respond_to?(route.agent_method) }
+    routes = OPTIONAL_ROUTES + unstable_routes(unstable)
+    widest_response = initialize_response(@auth_methods)
+    missing = routes.select { |route| route.advertised?(widest_response) && !agent.respond_to?(route.agent_method) }
     unless missing.empty?
       raise ArgumentError, "initialize advertises methods the agent lacks: #{missing.map(&:agent_method).join(', ')}"
     end
@@ -121,7 +119,7 @@ class ACP::AgentConnection
       raise ArgumentError, 'initialize advertises mcpCapabilities.acp but the agent lacks mcp_message_notification'
     end
 
-    routed = routes.select { |route| route.routed?(response, agent) }
+    routed = routes.select { |route| route.routed?(widest_response, agent) }
     @transport.start(
       requests: requests(agent, client, routed).merge(@extension_requests),
       notifications: notifications(agent).merge(@extension_notifications)
@@ -135,7 +133,6 @@ class ACP::AgentConnection
   # @rbs optional: Array[ACP::AgentConnection::OptionalRoute]
   # @rbs return: Hash[String, ^(untyped) -> (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)]
   def requests(agent, client, optional)
-    # Safe: start passes only the optional routes the agent defines.
     full = agent #: ACP::AgentConnection::_FullAgent
     optional_requests = optional.to_h do |entry|
       handler = route(entry.type, system_prompt: entry.system_prompt) { |request| entry.handle.call(full, request) }
@@ -149,12 +146,10 @@ class ACP::AgentConnection
     }.merge(optional_requests)
   end
 
+  # @rbs unstable: bool
   # @rbs return: Array[ACP::AgentConnection::OptionalRoute]
-  def unstable_routes
-    # The rows reference the unstable request types, so without the guard start
-    # would raise NameError even for an agent that never advertises an unstable
-    # capability.
-    return [] unless ACP::Types.unstable_enabled?
+  def unstable_routes(unstable)
+    return [] unless unstable
 
     [
       OptionalRoute.new(
@@ -230,8 +225,6 @@ class ACP::AgentConnection
     routes.merge('mcp/message' => ->(params) { mcp_message_notification(agent, params) })
   end
 
-  # A notification has no reply to carry a parse failure.
-  #
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs params: untyped
   # @rbs return: void
@@ -249,8 +242,6 @@ class ACP::AgentConnection
     ACP::Protocol.mcp_acp_advertised?(@capabilities)
   end
 
-  # A notification has no reply to carry a parse failure.
-  #
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs params: untyped
   # @rbs return: void
@@ -266,7 +257,7 @@ class ACP::AgentConnection
 
   # @rbs type: ACP::Transport::_Parser
   # @rbs system_prompt: bool
-  # @rbs &handle: (untyped, Hash[String, untyped]) ->
+  # @rbs &: (untyped, Hash[String, untyped]) ->
   #   (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
   # @rbs return: ^(untyped) -> (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
   def route(type, system_prompt: false, &)
@@ -330,9 +321,6 @@ class ACP::AgentConnection
     method.is_a?(ACP::Types::AuthMethod::Terminal) || (method.is_a?(Hash) && method['type'] == 'terminal')
   end
 
-  # session_created runs after the reply because the client must know the
-  # session id before updates for it (e.g. available commands) arrive.
-  #
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs request: ACP::Types::NewSessionRequest
   # @rbs return: (ACP::Types::NewSessionResponse | ACP::RequestError | ACP::Transport::Reply)

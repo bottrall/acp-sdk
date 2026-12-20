@@ -48,7 +48,7 @@ describe ACP::ClientConnection::AuthStatusUpdates do
       assert_equal 'true', out
     end
 
-    it 'drops the notification until the agent advertises auth.status' do
+    it 'drops the notification until the agent advertises auth.status, since it has no reply to carry a refusal' do
       deliver(updates, status_params)
 
       assert_empty @log

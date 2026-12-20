@@ -2,7 +2,6 @@
 
 require 'test_helper'
 require 'json'
-require 'open3'
 
 require 'acp/types/unstable'
 
@@ -177,25 +176,6 @@ describe ACP::AgentConnection do
     [transport.requests.fetch(rpc_method).call(params), agent.calls.map { |name, request| [name, request.class] }]
   end
 
-  def stable_only_routes(script)
-    out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
-      require 'acp/sdk'
-      require 'json'
-
-      transport = Object.new
-      def transport.start(requests:, notifications:)
-        puts JSON.generate(requests.keys)
-      end
-      agent = Object.new
-      def agent.new_session(_request); end
-      def agent.prompt(_request); end
-      def agent.cancel(_notification); end
-      #{script}
-      ACP::AgentConnection.new(transport:, capabilities:) { |_client| agent }.start
-    RUBY
-    JSON.parse(out)
-  end
-
   describe '.new' do
     it 'refuses an extension request name without the underscore prefix' do
       assert_raises(ArgumentError) do
@@ -262,10 +242,10 @@ describe ACP::AgentConnection do
       )
     end
 
-    it 'refuses to start without authenticate when only a terminal auth method is advertised' do
-      error = raised(ArgumentError) { start(auth_methods: [terminal_method]) }
-
-      assert_equal 'initialize advertises methods the agent lacks: authenticate', error&.message
+    it 'refuses to start without authenticate when only terminal auth is advertised, since routes precede clients' do
+      assert_raises_with_message(ArgumentError, 'initialize advertises methods the agent lacks: authenticate') do
+        start(auth_methods: [terminal_method])
+      end
     end
 
     it 'refuses to start when mcpCapabilities.acp is advertised without a notification handler' do
@@ -354,21 +334,10 @@ describe ACP::AgentConnection do
 
   describe 'unstable request routes' do
     it 'starts without the unstable routes when the unstable types are not opted into' do
-      keys = stable_only_routes(<<~RUBY)
-        def agent.fork_session(_request); end
-        def agent.archive_session(_request); end
-        def agent.unarchive_session(_request); end
-        def agent.session_status(_request); end
-        def agent.session_options(_request); end
-        def agent.change_session_title(_request); end
-        def agent.list_providers(_request); end
-        def agent.set_provider(_request); end
-        def agent.disable_provider(_request); end
-        def agent.auth_status(_request); end
-        capabilities = ACP::Types::AgentCapabilities.new
-      RUBY
+      agent = AgentConnectionAgent.new(*unstable_routes.map { |route| route.fetch(2) })
+      connection(agent).start(unstable: false)
 
-      assert_equal %w[initialize session/new session/prompt], keys
+      assert_equal %w[initialize session/new session/prompt], transport.requests.keys
     end
 
     unstable_routes.each do |rpc_method, params, agent_method, type|
@@ -380,13 +349,16 @@ describe ACP::AgentConnection do
 
   describe 'optional methods' do
     it 'does not probe the unstable capabilities when the unstable types are not opted into' do
-      keys = stable_only_routes(<<~RUBY)
-        capabilities = Struct.new(:session_capabilities, :providers, :auth).new(
-          Struct.new(:fork).new(true), true, Struct.new(:status).new(true)
-        )
-      RUBY
+      capabilities = ACP::Types::Unstable::AgentCapabilities.new(
+        session_capabilities: ACP::Types::Unstable::SessionCapabilities.new(
+          fork: ACP::Types::Unstable::SessionForkCapabilities.new
+        ),
+        providers: ACP::Types::Unstable::ProvidersCapabilities.new,
+        auth: ACP::Types::Unstable::AgentAuthCapabilities.new(status: ACP::Types::Unstable::AuthStatusCapabilities.new)
+      )
+      connection(AgentConnectionAgent.new, capabilities:).start(unstable: false)
 
-      assert_equal %w[initialize session/new session/prompt], keys
+      assert_equal %w[initialize session/new session/prompt], transport.requests.keys
     end
   end
 
@@ -405,9 +377,8 @@ describe ACP::AgentConnection do
   end
 
   describe 'schema method coverage' do
-    unsupported = [
-      'proxy/initialize', 'proxy/successor' # the proxy role is deferred by #191
-    ].freeze
+    proxy_role_deferred_by_issue191 = %w[proxy/initialize proxy/successor].freeze
+    unsupported = proxy_role_deferred_by_issue191
     listed = SCHEMA_METHODS.fetch('agentMethods') + SCHEMA_METHODS.fetch('proxyMethods')
 
     define_method(:routed) do
@@ -436,7 +407,7 @@ describe ACP::AgentConnection do
   end
 
   describe 'session/cancel' do
-    it 'logs and drops params that do not parse' do
+    it 'logs and drops params that do not parse, since a notification has no reply to carry the failure' do
       agent = AgentConnectionAgent.new
       start(agent)
       error = ACP::Types.parse(ACP::Types::CancelNotification, {})
@@ -458,7 +429,7 @@ describe ACP::AgentConnection do
   end
 
   describe 'mcp/message' do
-    it 'logs and drops params that do not parse' do
+    it 'logs and drops params that do not parse, since a notification has no reply to carry the failure' do
       agent = AgentConnectionAgent.new(:mcp_message_notification)
       start(agent, capabilities: acp)
       error = ACP::Types.parse(ACP::Types::Unstable::MessageMcpNotification, {})
@@ -669,7 +640,7 @@ describe ACP::AgentConnection do
       assert_same response, new_session(AgentConnectionAgent.new(replies: { new_session: response }))
     end
 
-    it 'defers the session_created hook until after the reply' do
+    it 'defers the session_created hook until after the reply, so the client knows the session id before updates' do
       agent = AgentConnectionAgent.new(:session_created, replies: { new_session: response })
       reply = new_session(agent)
       before = agent.calls.map(&:first)

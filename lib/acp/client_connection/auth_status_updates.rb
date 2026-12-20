@@ -20,8 +20,6 @@ class ACP::ClientConnection::AuthStatusUpdates
   # @rbs return: Hash[String, ^(untyped) -> void]
   def notifications
     handler = @handler
-    # The route references the unstable types, so it needs the caller's
-    # `require 'acp/types/unstable'`.
     return {} unless handler && ACP::Types.unstable_enabled?
 
     { 'auth/status_update' => ->(params) { update(handler, params) } }
@@ -33,8 +31,6 @@ class ACP::ClientConnection::AuthStatusUpdates
   # @rbs params: untyped
   # @rbs return: void
   def update(handler, params)
-    # A notification has no reply to carry a refusal, so one the agent did not
-    # advertise is dropped.
     return unless @advertised
 
     notification = ACP::Types.parse(ACP::Types::Unstable::AuthStatusUpdateNotification, params)

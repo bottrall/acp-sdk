@@ -3,8 +3,6 @@
 module SchemaDiff
   extend self
 
-  # Upstream words its capability gates as "Agents MUST only send this update
-  # when…", "MUST NOT send … unless…" or "SHOULD only send it when…".
   SEND_RULE = /\b(?:MUST|SHOULD)\b.*\b(?:only|unless|until)\b|\b[Oo]nly send\b/
 
   Edition = Data.define(
@@ -29,8 +27,6 @@ module SchemaDiff
   def markdown(before, after)
     stable = changes(before.stable, after.stable)
     stable_items = stable.to_h { |category| [category.title, category.items] }
-    # The unstable schema extends the stable one, so its section leaves out what
-    # the stable section already lists.
     unstable = changes(before.unstable, after.unstable).map do |category|
       category.with(items: category.items - stable_items.fetch(category.title))
     end

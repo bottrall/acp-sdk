@@ -17,11 +17,6 @@ module TypeGenerator::Unions
   # @rbs return: TypeGenerator::Variants
   def variant_consts: (TypeGenerator::Schema defs, String union, Hash[String, untyped] definition) -> TypeGenerator::Variants
 
-  # A def reached only through an option like this is subsumed by the variant
-  # class: the option carries its own properties, which inline the refed def's
-  # fields, so no flat class is emitted for it. `not` options never become
-  # variants, so their refs stay normal edges.
-  #
   # @rbs option: Hash[String, untyped]
   # @rbs return: boolish
   def subsumes_ref?: (Hash[String, untyped] option) -> boolish
@@ -62,11 +57,10 @@ module TypeGenerator::Unions
   # @rbs return: Array[String]
   def unique_keys: (Array[Array[String]] key_sets) -> Array[String]
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs union: String
   # @rbs dispatch: TypeGenerator::Dispatch
   # @rbs return: TypeGenerator::file
-  def union_file: (TypeGenerator::Schema defs, String union, TypeGenerator::Dispatch dispatch) -> TypeGenerator::file
+  def union_file: (String union, TypeGenerator::Dispatch dispatch) -> TypeGenerator::file
 
   # @rbs types: Array[String]
   # @rbs return: Array[String]
@@ -87,9 +81,8 @@ module TypeGenerator::Unions
   # @rbs return: TypeGenerator::file
   def array_union_file: (TypeGenerator::Schema defs, String union, Hash[String, untyped] definition) -> TypeGenerator::file
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs const: String
   # @rbs definition: Hash[String, untyped]
   # @rbs return: TypeGenerator::file
-  def enum_file: (TypeGenerator::Schema defs, String const, Hash[String, untyped] definition) -> TypeGenerator::file
+  def enum_file: (String const, Hash[String, untyped] definition) -> TypeGenerator::file
 end

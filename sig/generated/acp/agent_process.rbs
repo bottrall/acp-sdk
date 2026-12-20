@@ -53,6 +53,10 @@ class ACP::AgentProcess
   # @rbs return: void
   def initialize: (connection: ACP::ClientConnection, reader: Thread, stdin: IO, stdout: IO, waiter: Process::Waiter, err_r: IO?) -> void
 
+  # @rbs err_r: IO
+  # @rbs return: void
+  def capture_stderr: (IO err_r) -> void
+
   # @rbs sig: String
   # @rbs return: void
   def signal: (String sig) -> void

@@ -37,7 +37,7 @@ module TypeGenerator::Resolve
     when :object then object_files(defs, name)
     when :union then TypeGenerator::Unions.union_files(defs, defs.const(name), definition)
     when :array_union then [TypeGenerator::Unions.array_union_file(defs, defs.const(name), definition)]
-    when :enum then [TypeGenerator::Unions.enum_file(defs, defs.const(name), definition)]
+    when :enum then [TypeGenerator::Unions.enum_file(defs.const(name), definition)]
     else []
     end
   end
@@ -58,10 +58,12 @@ module TypeGenerator::Resolve
   # @rbs schema: Hash[String, untyped]
   # @rbs return: TypeGenerator::Type
   def resolve_inline(defs, schema)
-    # Steep 2.1 rejects pattern matching as unsupported syntax and leaves this
-    # case unchecked.
-    case Array(schema['type']) - ['null'] # steep:ignore UnsupportedSyntax
-    in ['array']
+    types = Array(schema['type']) - ['null'] #: Array[String]
+    raise "Unsupported union of types in #{schema}" if types.size > 1
+    return TypeGenerator::Type.new(rbs: 'untyped') if types.empty?
+
+    case (type = types.first)
+    when 'array'
       item = resolve(defs, schema.fetch('items'))
       TypeGenerator::Type.new(
         rbs: "Array[#{item.rbs}]",
@@ -69,7 +71,7 @@ module TypeGenerator::Resolve
         to: elementwise(:map, item.to),
         check: item.check && [:array, item.check]
       )
-    in ['object']
+    when 'object'
       values = schema['additionalProperties']
       return TypeGenerator::Type.new(rbs: TypeGenerator::RAW_HASH) unless values.is_a?(Hash)
 
@@ -80,9 +82,7 @@ module TypeGenerator::Resolve
         to: elementwise(:transform_values, value.to),
         check: value.check && [:hash, value.check]
       )
-    in [type]
-      TypeGenerator::Type.new(rbs: TypeGenerator::PRIMITIVES.fetch(type), check: primitive_check(schema, type))
-    in [] then TypeGenerator::Type.new(rbs: 'untyped')
+    else TypeGenerator::Type.new(rbs: TypeGenerator::PRIMITIVES.fetch(type), check: primitive_check(schema, type))
     end
   end
 
@@ -131,8 +131,6 @@ module TypeGenerator::Resolve
     when :enum
       options = variants(definition)
       rbs = TypeGenerator::PRIMITIVES.fetch(options.first.fetch('type'))
-      # An open enum's non-const variant accepts unknown values; a closed one
-      # rejects them.
       closed = options.all? { |option| option.key?('const') }
       TypeGenerator::Type.new(rbs:, check: closed ? [:enum, options.map { |option| option.fetch('const') }] : nil)
     when :primitive_union then primitive_union(defs, name, variants(definition))
@@ -152,7 +150,7 @@ module TypeGenerator::Resolve
       (TypeGenerator::RUBY_CLASSES[type] if others.empty?) ||
         raise("Unsupported union shape in #{name}: #{schema} is neither a primitive nor an array")
     end
-    arrays = present.select { |schema| Array(schema['type']).include?('array') }.map { |schema| resolve(defs, schema) }
+    arrays = present.filter_map { |schema| resolve(defs, schema) if Array(schema['type']).include?('array') }
     raise "Unsupported union shape in #{name}: several array options" if arrays.size > 1
     raise "Unsupported union shape in #{name}: array items need conversion" if arrays.any?(&:from)
 
@@ -161,8 +159,6 @@ module TypeGenerator::Resolve
       else [resolve(defs, schema).rbs, *('nil' if Array(schema['type']).include?('null'))]
       end
     end.uniq
-    # A typed-array variant's items are checked by one_of after the Array
-    # class matches, so the spec passes the inner item check, not [:array, ...].
     array_check = arrays.first&.check #: [:array, TypeGenerator::check]?
     TypeGenerator::Type.new(
       rbs: types.join(' | '),
@@ -179,8 +175,6 @@ module TypeGenerator::Resolve
     return schema unless ref
 
     definition = defs.fetch(TypeGenerator::Naming.ref_name(ref))
-    # A non-primitive def has no type for primitive_union to accept, so its
-    # ref is left for the caller to reject.
     kind(definition) == :primitive ? dereference(defs, definition) : schema
   end
 
@@ -199,8 +193,6 @@ module TypeGenerator::Resolve
     properties = schema['properties'] || {} #: Hash[String, Hash[String, untyped]]
     properties.except(*except).map do |json, property|
       type = resolve(defs, property)
-      # A property with no declared type accepts any JSON value, null included,
-      # so its nil must survive the optional fields' compaction in to_h.
       untyped = TypeGenerator::TYPELESS_PROPERTY_KEYS.none? { |key| property.key?(key) }
       any_of = Array(property['anyOf']) #: Array[Hash[String, untyped]]
       nullable = untyped || type.nullable? || Array(property['type']).include?('null') ||
@@ -215,7 +207,6 @@ module TypeGenerator::Resolve
         required: is_required,
         nullable:,
         clearable: clearable.include?(json),
-        # An optional field already parses null to its default, nil.
         null_default: (null_default(property) if is_required)
       )
     end
@@ -244,7 +235,7 @@ module TypeGenerator::Resolve
   # @rbs return: Array[TypeGenerator::Field]
   def object_fields(defs, name)
     definition = defs.fetch(name)
-    clearable = TypeGenerator::CLEARABLE.fetch(name, [])
+    clearable = TypeGenerator::CLEARED_BY_NULL.fetch(name, [])
     return fields(defs, definition, clearable:) unless variants(definition)
 
     union = flattened_union(defs, name)
@@ -255,10 +246,8 @@ module TypeGenerator::Resolve
       nullable: false,
       type: TypeGenerator::Type.new(rbs: "#{union}::t", from: [:call, "#{union}.from_h"], to: [:send, 'to_h'])
     )
-    # Each variant class stamps its own discriminator value, so a parent that
-    # also declares the discriminator would take it twice.
     tag = TypeGenerator::Unions.variant_consts(defs, union, definition).tag
-    [*fields(defs, definition, except: [tag].compact, clearable:), flattened]
+    [*fields(defs, definition, except: tag ? [tag] : [], clearable:), flattened]
   end
 
   # @rbs defs: TypeGenerator::Schema
@@ -266,7 +255,7 @@ module TypeGenerator::Resolve
   # @rbs return: Array[TypeGenerator::file]
   def object_files(defs, name)
     definition = defs.fetch(name)
-    class_file = TypeGenerator::Emit.class_file(defs, defs.const(name), object_fields(defs, name))
+    class_file = TypeGenerator::Emit.class_file(defs.const(name), object_fields(defs, name))
     return [class_file] unless variants(definition)
 
     [class_file, *TypeGenerator::Unions.union_files(defs, flattened_union(defs, name), definition)]
@@ -293,8 +282,8 @@ module TypeGenerator::Resolve
   # @rbs name: String
   # @rbs return: String
   def flattened_attr(name)
-    TypeGenerator::FLATTENED_UNION_ATTRS.fetch(name) do
-      raise "No FLATTENED_UNION_ATTRS entry for #{name}: name the attr that holds its flattened union"
+    TypeGenerator::RUST_SDK_FLATTENED_UNION_ATTRS.fetch(name) do
+      raise "No RUST_SDK_FLATTENED_UNION_ATTRS entry for #{name}: name the attr that holds its flattened union"
     end
   end
 end

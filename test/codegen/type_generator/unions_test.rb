@@ -19,8 +19,7 @@ describe TypeGenerator::Unions do
       'Mug' => object.call('oz'),
       'Bare' => { 'type' => 'object' },
       'Mode' => { 'oneOf' => [const.call('read'), const.call('write')] }
-    },
-    header: "# header\n"
+    }
   )
 
   describe '.discriminator' do
@@ -60,9 +59,9 @@ describe TypeGenerator::Unions do
 
       assert_equal(
         [
-          unions.union_file(schema, union, dispatch),
-          emit.class_file(schema, tagged_const, unions.variant_fields(schema, tagged, 'type'), tag: %w[type tagged]),
-          emit.class_file(schema, "#{union}::Plain", unions.variant_fields(schema, plain, 'type'))
+          unions.union_file(union, dispatch),
+          emit.class_file(tagged_const, unions.variant_fields(schema, tagged, 'type'), tag: %w[type tagged]),
+          emit.class_file("#{union}::Plain", unions.variant_fields(schema, plain, 'type'))
         ],
         unions.union_files(schema, union, { 'oneOf' => [tagged, plain] })
       )
@@ -79,8 +78,8 @@ describe TypeGenerator::Unions do
 
       assert_equal(
         [
-          unions.union_file(schema, union, dispatch),
-          emit.class_file(schema, "#{union}::Inline", unions.variant_fields(schema, inline, nil))
+          unions.union_file(union, dispatch),
+          emit.class_file("#{union}::Inline", unions.variant_fields(schema, inline, nil))
         ],
         unions.union_files(schema, union, { 'anyOf' => [{ 'allOf' => [ref.call('Note')] }, inline] })
       )
@@ -100,9 +99,9 @@ describe TypeGenerator::Unions do
 
       assert_equal(
         [
-          unions.union_file(schema, union, dispatch),
-          emit.class_file(schema, ended_const, [], tag: %w[reason ended]),
-          emit.class_file(schema, none_const, [])
+          unions.union_file(union, dispatch),
+          emit.class_file(ended_const, [], tag: %w[reason ended]),
+          emit.class_file(none_const, [])
         ],
         unions.union_files(schema, union, { 'anyOf' => [ended, none] })
       )
@@ -303,11 +302,10 @@ describe TypeGenerator::Unions do
                 '  end',
                 'end'
               ]
-            ],
-            "# header\n"
+            ]
           )
         ],
-        unions.union_file(schema, 'ACP::Types::Choice', dispatch)
+        unions.union_file('ACP::Types::Choice', dispatch)
       )
     end
   end
@@ -404,7 +402,7 @@ describe TypeGenerator::Unions do
       checked = lambda do |klass|
         emit.indent(
           emit.render(
-            ['items.each_with_index.map', [],
+            ['items.map.with_index', [],
              ['item, index', ['ACP::Types::Check.object', ['item', '[index]', klass], nil, nil]],
              "#: Array[#{klass}]"],
             6
@@ -443,8 +441,7 @@ describe TypeGenerator::Unions do
                 ),
                 'end'
               ]
-            ],
-            "# header\n"
+            ]
           )
         ],
         unions.array_union_file(schema, 'ACP::Types::AnyList', array_union.call(%w[Step Note]))
@@ -454,33 +451,33 @@ describe TypeGenerator::Unions do
 
   describe '.enum_file' do
     enum_source = lambda do |constants|
-      [naming.path('ACP::Types::Mode'), emit.source('module ACP::Types::Mode', [constants], "# header\n")]
+      [naming.path('ACP::Types::Mode'), emit.source('module ACP::Types::Mode', [constants])]
     end
 
     it 'skips the open variant that carries no const' do
       definition = { 'anyOf' => [const.call('read'), { 'type' => 'string', 'title' => 'Other' }] }
 
-      assert_equal enum_source.call(["READ = 'read'"]), unions.enum_file(schema, 'ACP::Types::Mode', definition)
+      assert_equal enum_source.call(["READ = 'read'"]), unions.enum_file('ACP::Types::Mode', definition)
     end
 
     it 'names each string constant after its value, with runs of other characters as underscores' do
       definition = { 'oneOf' => [const.call('read'), const.call('in-progress / done')] }
 
       assert_equal enum_source.call(["READ = 'read'", "IN_PROGRESS_DONE = 'in-progress / done'"]),
-                   unions.enum_file(schema, 'ACP::Types::Mode', definition)
+                   unions.enum_file('ACP::Types::Mode', definition)
     end
 
     it 'names a non-string constant after its title and writes the value bare' do
       definition = { 'oneOf' => [{ 'type' => 'integer', 'const' => 1, 'title' => 'First item' }] }
 
-      assert_equal enum_source.call(['FIRST_ITEM = 1']), unions.enum_file(schema, 'ACP::Types::Mode', definition)
+      assert_equal enum_source.call(['FIRST_ITEM = 1']), unions.enum_file('ACP::Types::Mode', definition)
     end
 
     it 'writes each constant value as Emit renders an enum value' do
       definition = { 'oneOf' => [{ 'type' => 'integer', 'const' => -32_700, 'title' => 'Parse error' }] }
 
       assert_equal enum_source.call(["PARSE_ERROR = #{emit.enum_value(-32_700)}"]),
-                   unions.enum_file(schema, 'ACP::Types::Mode', definition)
+                   unions.enum_file('ACP::Types::Mode', definition)
     end
   end
 end

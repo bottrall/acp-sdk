@@ -94,8 +94,8 @@ describe TypeGenerator::Resolve do
   end
 
   def class_file_call(call)
-    name, schema, const, fields = call
-    [name, schema, const, fields.map { |field| field_facets(field) }]
+    name, const, fields = call
+    [name, const, fields.map { |field| field_facets(field) }]
   end
 
   def recording(mod, *names)
@@ -218,7 +218,7 @@ describe TypeGenerator::Resolve do
     it "emits the enum file of an enum def under the def's own constant" do
       files = recording(TypeGenerator::Unions, :enum_file) { resolver.definition_files(defs, 'Mode') }
 
-      assert_equal [[:enum_file, defs, defs.const('Mode'), mode]], files
+      assert_equal [[:enum_file, defs.const('Mode'), mode]], files
     end
 
     it 'emits nothing for a primitive def' do
@@ -253,6 +253,14 @@ describe TypeGenerator::Resolve do
   end
 
   describe '.resolve_inline' do
+    it 'raises on a schema allowing more than one non-null type' do
+      assert_raises(RuntimeError) { resolver.resolve_inline(defs, { 'type' => %w[string integer null] }) }
+    end
+
+    it 'resolves a schema with no type to untyped' do
+      assert_equal unconverted('untyped', nil), facets(resolver.resolve_inline(defs, {}))
+    end
+
     it 'maps the item conversions and check over an array' do
       klass = defs.const('Step')
 
@@ -301,10 +309,6 @@ describe TypeGenerator::Resolve do
     it 'resolves a primitive to its RBS type and check, ignoring a null alternative' do
       assert_equal unconverted(TypeGenerator::PRIMITIVES.fetch('string'), [:string]),
                    facets(resolver.resolve_inline(defs, { 'type' => %w[string null] }))
-    end
-
-    it 'resolves a schema with no type to untyped' do
-      assert_equal unconverted('untyped', nil), facets(resolver.resolve_inline(defs, {}))
     end
   end
 
@@ -461,13 +465,13 @@ describe TypeGenerator::Resolve do
     end
 
     it "passes one_of the item check of the union's array option" do
-      classes = [*TypeGenerator::RUBY_CLASSES.fetch('boolean'), *array_class]
+      classes = TypeGenerator::RUBY_CLASSES.fetch('boolean') + array_class
 
       assert_equal [:one_of, classes, [:string]], union(*maybe_tags.fetch('anyOf')).check
     end
 
     it 'passes one_of no item check for an array option whose items carry none' do
-      assert_equal unconverted("#{string} | Array[untyped]", [:one_of, [*string_class, *array_class], nil]),
+      assert_equal unconverted("#{string} | Array[untyped]", [:one_of, string_class + array_class, nil]),
                    facets(union({ 'type' => 'string' }, { 'type' => 'array', 'items' => {} }))
     end
   end
@@ -615,7 +619,7 @@ describe TypeGenerator::Resolve do
 
   describe '.object_fields' do
     it "yields the def's own fields, clearable where the def is listed as clearing them" do
-      listed = TypeGenerator::CLEARABLE.fetch('SessionInfoUpdate')
+      listed = TypeGenerator::CLEARED_BY_NULL.fetch('SessionInfoUpdate')
       fields = resolver.object_fields(defs, 'SessionInfoUpdate')
 
       expected = session_info_update.fetch('properties').keys.to_h { |json| [json, listed.include?(json)] }
@@ -628,7 +632,7 @@ describe TypeGenerator::Resolve do
 
       assert_equal(
         {
-          attr: TypeGenerator::FLATTENED_UNION_ATTRS.fetch('SessionConfigOption'),
+          attr: TypeGenerator::RUST_SDK_FLATTENED_UNION_ATTRS.fetch('SessionConfigOption'),
           flattened: true,
           required: true,
           nullable: false
@@ -665,7 +669,7 @@ describe TypeGenerator::Resolve do
       fields = resolver.object_fields(defs, 'Step').map { |field| field_facets(field) }
       files = recording(TypeGenerator::Emit, :class_file) { resolver.object_files(defs, 'Step') }
 
-      assert_equal([[:class_file, defs, defs.const('Step'), fields]], files.map { |call| class_file_call(call) })
+      assert_equal([[:class_file, defs.const('Step'), fields]], files.map { |call| class_file_call(call) })
     end
 
     it 'follows the class file of a def with variants with the files of its flattened union' do
@@ -676,7 +680,7 @@ describe TypeGenerator::Resolve do
 
       assert_equal(
         [
-          [:class_file, defs, defs.const('SessionConfigOption'), fields],
+          [:class_file, defs.const('SessionConfigOption'), fields],
           :union_files, defs, resolver.flattened_union(defs, 'SessionConfigOption'), session_config_option
         ],
         [class_file_call(class_file), *union_files]
@@ -704,7 +708,7 @@ describe TypeGenerator::Resolve do
   end
 
   describe '.flattened_union' do
-    let(:nested) { TypeGenerator::Naming.camel(TypeGenerator::FLATTENED_UNION_ATTRS.fetch('SessionConfigOption')) }
+    let(:nested) { TypeGenerator::Naming.camel(TypeGenerator::RUST_SDK_FLATTENED_UNION_ATTRS.fetch('SessionConfigOption')) }
 
     it "nests the camel-cased flattened attr under the def's own constant" do
       assert_equal "#{defs.const('SessionConfigOption')}::#{nested}",
@@ -720,14 +724,14 @@ describe TypeGenerator::Resolve do
 
   describe '.flattened_attr' do
     it 'is the attr the table lists for the def' do
-      assert_equal TypeGenerator::FLATTENED_UNION_ATTRS.fetch('SessionConfigOption'),
+      assert_equal TypeGenerator::RUST_SDK_FLATTENED_UNION_ATTRS.fetch('SessionConfigOption'),
                    resolver.flattened_attr('SessionConfigOption')
     end
 
     it 'raises naming the table and the def for a def the table does not list' do
       error = raised(RuntimeError) { resolver.flattened_attr('Unlisted') }
 
-      assert_match(/\ANo FLATTENED_UNION_ATTRS entry for Unlisted\b/, error&.message)
+      assert_match(/\ANo RUST_SDK_FLATTENED_UNION_ATTRS entry for Unlisted\b/, error&.message)
     end
   end
 end

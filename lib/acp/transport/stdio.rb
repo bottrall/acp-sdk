@@ -2,10 +2,6 @@
 
 require 'json'
 
-# A reader thread dispatches inbound messages while outbound requests are
-# pending, and each inbound request is served on its own thread, so a handler
-# can make an outbound request mid-turn and still see notifications (e.g.
-# session/cancel) that arrive meanwhile.
 class ACP::Transport::Stdio
   # @rbs @input: _Reader
   # @rbs @output: _Writer
@@ -41,19 +37,11 @@ class ACP::Transport::Stdio
     @logger = logger
   end
 
-  # Joining the returned thread does not wait for the requests still being
-  # served. EOF cancels none of them (only the peer's $/cancel_request does):
-  # each handler runs to completion and its reply is still written, to be
-  # warned and dropped if the peer is gone. A caller blocked in #request, a
-  # handler waiting on its own request included, is released with
-  # CONNECTION_CLOSED.
-  #
   # @rbs requests: Hash[String, _Handler]
   # @rbs notifications: Hash[String, _NotificationHandler]
   # @rbs return: Thread
   def start(requests: {}, notifications: {})
     Thread.new do
-      # Binary copy: String#strip raises on invalid UTF-8, which parse reports.
       @input.each_line { |line| receive(line, requests, notifications) unless line.b.strip.empty? }
     ensure
       close
@@ -70,7 +58,6 @@ class ACP::Transport::Stdio
 
     write({ 'jsonrpc' => '2.0', 'id' => id, 'method' => method, 'params' => params }.compact)
     result = queue.pop
-    # A null result pops nil just as a closed queue does.
     queue.closed? ? CONNECTION_CLOSED : result
   end
 
@@ -81,9 +68,6 @@ class ACP::Transport::Stdio
     write({ 'jsonrpc' => '2.0', 'method' => method, 'params' => params }.compact)
   end
 
-  # The waiting caller is released only by the peer's answer, which the spec
-  # requires to be either a result or the -32800 error.
-  #
   # @rbs id: untyped
   # @rbs return: void
   def cancel(id)
@@ -91,9 +75,6 @@ class ACP::Transport::Stdio
     notify(CANCEL_REQUEST, { 'requestId' => id }) if pending
   end
 
-  # Each id is re-checked against the pending table, so one that settled
-  # between the snapshot and its cancel is not cancelled.
-  #
   # @rbs return: void
   def cancel_requests
     @lock.synchronize { @pending.keys }.each { |id| cancel(id) }
@@ -109,9 +90,6 @@ class ACP::Transport::Stdio
     @lock.synchronize { @serving.each_value.map(&:id) }
   end
 
-  # Joins the requests in flight at the call, not one the reader dispatches
-  # meanwhile: join the reader thread first to leave nothing in flight.
-  #
   # @rbs return: void
   def drain
     @lock.synchronize { @serving.keys }.each(&:join)
@@ -139,14 +117,10 @@ class ACP::Transport::Stdio
     method = message['method']
     error = message['error']
     if method == CANCEL_REQUEST && !message.key?('id')
-      # Cancellation is transport-owned: the notification targets a request
-      # the transport is serving, not application state.
       cancel_request(message['params'])
     elsif method.is_a?(String) && message.key?('id')
       serve(requests[method], message['id'], message['params'], method)
     elsif method.is_a?(String)
-      # Run on the reader thread so notifications (session/update) keep their
-      # order; a JSON-RPC notification has no reply to carry a handler error.
       handler = notifications[method]
       quietly('notification handler') { handler.call(message['params']) } if handler
     elsif message.key?('result')
@@ -157,16 +131,10 @@ class ACP::Transport::Stdio
     elsif message.key?('method')
       reply(detectable_id(message), ACP::RequestError.invalid_request)
     elsif !settle(message['id'], ACP::RequestError.invalid_response(message))
-      # JSON-RPC responses only answer requests, so a malformed one is never
-      # replied to: the error could settle an unrelated request on the peer.
       @logger.warn('dropped malformed response: no pending request for its id')
     end
   end
 
-  # JSON-RPC 2.0 says an error reply echoes the request id whenever it can be
-  # detected; ids outside the spec's String/Number/Null types are not, so
-  # those replies keep id null.
-  #
   # @rbs message: Hash[String, untyped]
   # @rbs return: untyped
   def detectable_id(message)
@@ -192,31 +160,30 @@ class ACP::Transport::Stdio
   # @rbs return: void
   def serve(handler, id, params, method)
     cancellation = ACP::Transport::Cancellation.new
-    # Registered on the reader thread so a cancel racing the request cannot
-    # be missed. The serve thread starts under the lock so it is registered
-    # before a drain can miss it or it can unregister itself.
     @lock.synchronize do
-      thread = Thread.new do
-        ACP::Transport::Cancellation.current = cancellation
-        outcome = handler ? invoke(handler, params) : ACP::RequestError.method_not_found(method)
-        case outcome
-        when ACP::Transport::Reply
-          reply(id, outcome.result)
-          quietly('reply after callback', &outcome.after)
-        else reply(id, outcome)
-        end
-      ensure
-        # Unregistered only after the reply and its after callback, so drain waits
-        # for both and later cancels for the id are ignored.
-        @lock.synchronize { @serving.delete(Thread.current) }
-      end
-      @serving[thread] = Serving.new(id:, cancellation:)
+      @serving[Thread.new { answer(handler, id, params, method, cancellation) }] = Serving.new(id:, cancellation:)
     end
   end
 
-  # A notification has no reply to carry a malformed params failure, so one
-  # is warned and dropped rather than answered.
-  #
+  # @rbs handler: _Handler?
+  # @rbs id: untyped
+  # @rbs params: untyped
+  # @rbs method: String
+  # @rbs cancellation: ACP::Transport::Cancellation
+  # @rbs return: void
+  def answer(handler, id, params, method, cancellation)
+    ACP::Transport::Cancellation.current = cancellation
+    outcome = handler ? invoke(handler, params) : ACP::RequestError.method_not_found(method)
+    case outcome
+    when ACP::Transport::Reply
+      reply(id, outcome.result)
+      quietly('reply after callback', &outcome.after)
+    else reply(id, outcome)
+    end
+  ensure
+    @lock.synchronize { @serving.delete(Thread.current) }
+  end
+
   # @rbs params: untyped
   # @rbs return: void
   def cancel_request(params)
@@ -231,12 +198,8 @@ class ACP::Transport::Stdio
     cancellations.each(&:cancel)
   end
 
-  # For code with no reply to carry an error: a notification handler, or a
-  # Reply's after once the reply is on the wire. An exception must not kill
-  # the reader thread or print a thread report.
-  #
   # @rbs label: String
-  # @rbs &block: () -> void
+  # @rbs &: () -> void
   # @rbs return: void
   def quietly(label)
     yield
@@ -244,11 +207,6 @@ class ACP::Transport::Stdio
     @logger.error("#{label} raised #{e.class}: #{e.message}")
   end
 
-  # Handlers are application code at the protocol boundary: an exception
-  # becomes an error response instead of killing the thread serving it. The
-  # exception is only logged, not sent: its message can carry paths, SQL or
-  # anything else the handler interpolated, which must not reach the peer.
-  #
   # @rbs handler: _Handler
   # @rbs params: untyped
   # @rbs return: (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
@@ -289,9 +247,6 @@ class ACP::Transport::Stdio
     @lock.synchronize { @pending.delete(id) }&.tap { |queue| queue.push(result) }
   end
 
-  # Leaves @serving alone on purpose: embedders rely on in-flight handlers
-  # running to completion after the input ends.
-  #
   # @rbs return: void
   def close
     @lock.synchronize do
@@ -301,10 +256,6 @@ class ACP::Transport::Stdio
     end
   end
 
-  # A closed peer (EPIPE) or an output the embedder already closed (IOError)
-  # must not kill the thread writing the reply: the reader has to keep
-  # draining input so pending requests still settle at EOF.
-  #
   # @rbs message: Hash[String, untyped]
   # @rbs return: void
   def write(message)

@@ -1,9 +1,5 @@
 # Generated from lib/acp/transport/stdio.rb with RBS::Inline
 
-# A reader thread dispatches inbound messages while outbound requests are
-# pending, and each inbound request is served on its own thread, so a handler
-# can make an outbound request mid-turn and still see notifications (e.g.
-# session/cancel) that arrive meanwhile.
 class ACP::Transport::Stdio
   @logger: ACP::Transport::_Logger
 
@@ -46,13 +42,6 @@ class ACP::Transport::Stdio
   # @rbs return: void
   def initialize: (input: _Reader, output: _Writer, ?logger: ACP::Transport::_Logger) -> void
 
-  # Joining the returned thread does not wait for the requests still being
-  # served. EOF cancels none of them (only the peer's $/cancel_request does):
-  # each handler runs to completion and its reply is still written, to be
-  # warned and dropped if the peer is gone. A caller blocked in #request, a
-  # handler waiting on its own request included, is released with
-  # CONNECTION_CLOSED.
-  #
   # @rbs requests: Hash[String, _Handler]
   # @rbs notifications: Hash[String, _NotificationHandler]
   # @rbs return: Thread
@@ -68,16 +57,10 @@ class ACP::Transport::Stdio
   # @rbs return: void
   def notify: (String method, ?untyped params) -> void
 
-  # The waiting caller is released only by the peer's answer, which the spec
-  # requires to be either a result or the -32800 error.
-  #
   # @rbs id: untyped
   # @rbs return: void
   def cancel: (untyped id) -> void
 
-  # Each id is re-checked against the pending table, so one that settled
-  # between the snapshot and its cancel is not cancelled.
-  #
   # @rbs return: void
   def cancel_requests: () -> void
 
@@ -87,9 +70,6 @@ class ACP::Transport::Stdio
   # @rbs return: Array[untyped]
   def serving_ids: () -> Array[untyped]
 
-  # Joins the requests in flight at the call, not one the reader dispatches
-  # meanwhile: join the reader thread first to leave nothing in flight.
-  #
   # @rbs return: void
   def drain: () -> void
 
@@ -107,10 +87,6 @@ class ACP::Transport::Stdio
   # @rbs return: void
   def route: (Hash[String, untyped] message, Hash[String, _Handler] requests, Hash[String, _NotificationHandler] notifications) -> void
 
-  # JSON-RPC 2.0 says an error reply echoes the request id whenever it can be
-  # detected; ids outside the spec's String/Number/Null types are not, so
-  # those replies keep id null.
-  #
   # @rbs message: Hash[String, untyped]
   # @rbs return: untyped
   def detectable_id: (Hash[String, untyped] message) -> untyped
@@ -126,27 +102,23 @@ class ACP::Transport::Stdio
   # @rbs return: void
   def serve: (_Handler? handler, untyped id, untyped params, String method) -> void
 
-  # A notification has no reply to carry a malformed params failure, so one
-  # is warned and dropped rather than answered.
-  #
+  # @rbs handler: _Handler?
+  # @rbs id: untyped
+  # @rbs params: untyped
+  # @rbs method: String
+  # @rbs cancellation: ACP::Transport::Cancellation
+  # @rbs return: void
+  def answer: (_Handler? handler, untyped id, untyped params, String method, ACP::Transport::Cancellation cancellation) -> void
+
   # @rbs params: untyped
   # @rbs return: void
   def cancel_request: (untyped params) -> void
 
-  # For code with no reply to carry an error: a notification handler, or a
-  # Reply's after once the reply is on the wire. An exception must not kill
-  # the reader thread or print a thread report.
-  #
   # @rbs label: String
-  # @rbs &block: () -> void
+  # @rbs &: () -> void
   # @rbs return: void
   def quietly: (String label) { () -> void } -> void
 
-  # Handlers are application code at the protocol boundary: an exception
-  # becomes an error response instead of killing the thread serving it. The
-  # exception is only logged, not sent: its message can carry paths, SQL or
-  # anything else the handler interpolated, which must not reach the peer.
-  #
   # @rbs handler: _Handler
   # @rbs params: untyped
   # @rbs return: (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
@@ -166,16 +138,9 @@ class ACP::Transport::Stdio
   # @rbs return: Thread::Queue?
   def settle: (untyped id, untyped result) -> Thread::Queue?
 
-  # Leaves @serving alone on purpose: embedders rely on in-flight handlers
-  # running to completion after the input ends.
-  #
   # @rbs return: void
   def close: () -> void
 
-  # A closed peer (EPIPE) or an output the embedder already closed (IOError)
-  # must not kill the thread writing the reply: the reader has to keep
-  # draining input so pending requests still settle at EOF.
-  #
   # @rbs message: Hash[String, untyped]
   # @rbs return: void
   def write: (Hash[String, untyped] message) -> void

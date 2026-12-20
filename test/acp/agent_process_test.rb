@@ -153,9 +153,7 @@ describe ACP::AgentProcess do
     end
 
     it "re-raises the block's error" do
-      error = raised(RuntimeError) { spawn_ruby('STDIN.read') { raise 'boom' } }
-
-      assert_equal 'boom', error&.message
+      assert_raises_with_message(RuntimeError, 'boom') { spawn_ruby('STDIN.read') { raise 'boom' } }
     end
 
     it 'terminates the child when the block raises' do

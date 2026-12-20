@@ -202,8 +202,8 @@ describe ACP::Types::Check do
   describe '.one_of' do
     it 'passes nil and the unset sentinel through when allowed, without checking items' do
       passed = [
-        ACP::Types::Check.one_of(nil, 'id', [Array], allow_nil: true, &unreachable),
-        ACP::Types::Check.one_of(:unset, 'id', [Array], allow_unset: true, &unreachable)
+        ACP::Types::Check.one_of(nil, 'id', [Array], allow_nil: true, &fail_if_reached),
+        ACP::Types::Check.one_of(:unset, 'id', [Array], allow_unset: true, &fail_if_reached)
       ]
 
       assert_equal [nil, :unset], passed
@@ -216,7 +216,7 @@ describe ACP::Types::Check do
     end
 
     it 'returns a non-Array value without checking items' do
-      assert_equal 42, ACP::Types::Check.one_of(42, 'id', [Integer, Array], &unreachable)
+      assert_equal 42, ACP::Types::Check.one_of(42, 'id', [Integer, Array], &fail_if_reached)
     end
 
     it 'returns an Array as it is when no item check is given' do
@@ -245,15 +245,15 @@ describe ACP::Types::Check do
   describe '.hash' do
     it 'passes nil and the unset sentinel through when allowed, without checking values' do
       passed = [
-        ACP::Types::Check.hash(nil, 'env', allow_nil: true, &unreachable),
-        ACP::Types::Check.hash(:unset, 'env', allow_unset: true, &unreachable)
+        ACP::Types::Check.hash(nil, 'env', allow_nil: true, &fail_if_reached),
+        ACP::Types::Check.hash(:unset, 'env', allow_unset: true, &fail_if_reached)
       ]
 
       assert_equal [nil, :unset], passed
     end
 
     it 'rejects a non-Hash' do
-      assert_rejected(['env'], 'expected object, got Array') { ACP::Types::Check.hash([], 'env', &unreachable) }
+      assert_rejected(['env'], 'expected object, got Array') { ACP::Types::Check.hash([], 'env', &fail_if_reached) }
     end
 
     it 'maps each value through the check, yielding its keyed path' do
@@ -272,15 +272,15 @@ describe ACP::Types::Check do
   describe '.array' do
     it 'passes nil and the unset sentinel through when allowed, without checking items' do
       passed = [
-        ACP::Types::Check.array(nil, 'roles', allow_nil: true, &unreachable),
-        ACP::Types::Check.array(:unset, 'roles', allow_unset: true, &unreachable)
+        ACP::Types::Check.array(nil, 'roles', allow_nil: true, &fail_if_reached),
+        ACP::Types::Check.array(:unset, 'roles', allow_unset: true, &fail_if_reached)
       ]
 
       assert_equal [nil, :unset], passed
     end
 
     it 'rejects a non-Array' do
-      assert_rejected(['roles'], 'expected array, got Hash') { ACP::Types::Check.array({}, 'roles', &unreachable) }
+      assert_rejected(['roles'], 'expected array, got Hash') { ACP::Types::Check.array({}, 'roles', &fail_if_reached) }
     end
 
     it 'maps each item through the check, yielding its indexed path' do
@@ -298,7 +298,7 @@ describe ACP::Types::Check do
 
   describe '.object' do
     it 'passes nil and the unset sentinel through when allowed, without parsing' do
-      type = CheckFakeType.new(&unreachable)
+      type = CheckFakeType.new(&fail_if_reached)
       passed = [
         ACP::Types::Check.object(nil, 'annotations', type, allow_nil: true),
         ACP::Types::Check.object(:unset, 'annotations', type, allow_unset: true)
@@ -308,7 +308,7 @@ describe ACP::Types::Check do
     end
 
     it 'rejects a non-Hash without parsing' do
-      type = CheckFakeType.new(&unreachable)
+      type = CheckFakeType.new(&fail_if_reached)
 
       assert_rejected(['annotations'], 'expected object, got Array') do
         ACP::Types::Check.object([], 'annotations', type)
@@ -340,7 +340,7 @@ describe ACP::Types::Check do
 
   describe '.objects' do
     it 'passes nil and the unset sentinel through when allowed, without parsing' do
-      type = CheckFakeType.new(&unreachable)
+      type = CheckFakeType.new(&fail_if_reached)
       passed = [
         ACP::Types::Check.objects(nil, 'options', type, allow_nil: true),
         ACP::Types::Check.objects(:unset, 'options', type, allow_unset: true)
@@ -350,13 +350,13 @@ describe ACP::Types::Check do
     end
 
     it 'rejects a non-Array without parsing' do
-      type = CheckFakeType.new(&unreachable)
+      type = CheckFakeType.new(&fail_if_reached)
 
       assert_rejected(['options'], 'expected array, got Hash') { ACP::Types::Check.objects({}, 'options', type) }
     end
 
     it 'rejects a non-Hash item at its index without parsing' do
-      type = CheckFakeType.new(&unreachable)
+      type = CheckFakeType.new(&fail_if_reached)
 
       assert_rejected(['options', 1], 'expected object, got Integer') do
         ACP::Types::Check.objects([{}, 2], 'options', type)
@@ -364,7 +364,7 @@ describe ACP::Types::Check do
     end
 
     it 'rejects a non-Hash item at its index under an Array path' do
-      type = CheckFakeType.new(&unreachable)
+      type = CheckFakeType.new(&fail_if_reached)
 
       assert_rejected(['servers', 1, 1], 'expected object, got Integer') do
         ACP::Types::Check.objects([{}, 2], ['servers', 1], type)
@@ -394,9 +394,7 @@ describe ACP::Types::Check do
 
   private
 
-  # Stands in for an item check or a parse the value under test should never
-  # reach. Its error isn't a ParseError, so it fails `assert_rejected` too.
-  def unreachable
+  def fail_if_reached
     ->(*) { raise 'checked or parsed a value it should have skipped or rejected first' }
   end
 

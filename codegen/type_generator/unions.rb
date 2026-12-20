@@ -21,19 +21,19 @@ module TypeGenerator::Unions
     untagged = variants.untagged
     tagged_classes = variants.tagged.map do |option, variant|
       value = option.dig('properties', tag, 'const')
-      TypeGenerator::Emit.class_file(defs, variant, variant_fields(defs, option, tag), tag: tag && [tag, value])
+      TypeGenerator::Emit.class_file(variant, variant_fields(defs, option, tag), tag: tag && [tag, value])
     end
     untagged_classes = untagged.filter_map do |option, variant|
       next unless variant.start_with?("#{union}::")
 
-      TypeGenerator::Emit.class_file(defs, variant, variant_fields(defs, option, tag))
+      TypeGenerator::Emit.class_file(variant, variant_fields(defs, option, tag))
     end
     dispatch = TypeGenerator::Dispatch.new(
       tag:,
       tagged: variants.tagged.map { |option, variant| [option.dig('properties', tag, 'const'), variant] },
       untagged: untagged.map { |option, variant| [variant, required_keys(defs, option)] }
     )
-    [union_file(defs, union, dispatch), *tagged_classes, *untagged_classes]
+    [union_file(union, dispatch), *tagged_classes, *untagged_classes]
   end
 
   # @rbs defs: TypeGenerator::Schema
@@ -49,11 +49,6 @@ module TypeGenerator::Unions
     TypeGenerator::Variants.new(tag:, tagged: tagged_pairs, untagged: untagged_pairs)
   end
 
-  # A def reached only through an option like this is subsumed by the variant
-  # class: the option carries its own properties, which inline the refed def's
-  # fields, so no flat class is emitted for it. `not` options never become
-  # variants, so their refs stay normal edges.
-  #
   # @rbs option: Hash[String, untyped]
   # @rbs return: boolish
   def subsumes_ref?(option) = option.key?('properties') && !option.key?('not') && variant_ref(option)
@@ -74,7 +69,7 @@ module TypeGenerator::Unions
   # @rbs return: Array[String?]
   def variant_names(options, tag)
     names = options.map { |option| TypeGenerator::Naming.camel(option.dig('properties', tag, 'const')) }
-    return names unless names.intersect?(TypeGenerator::CORE_CLASSES)
+    return names unless names.intersect?(TypeGenerator::CORE_CLASSES_NOT_TO_SHADOW)
 
     options.map { |option| variant_ref(option) }
   end
@@ -90,7 +85,7 @@ module TypeGenerator::Unions
   # @rbs tag: String?
   # @rbs return: Array[TypeGenerator::Field]
   def variant_fields(defs, option, tag)
-    inline = TypeGenerator::Resolve.fields(defs, option, except: [tag].compact)
+    inline = TypeGenerator::Resolve.fields(defs, option, except: tag ? [tag] : [])
     ref = variant_ref(option)
     ref ? inline + TypeGenerator::Resolve.object_fields(defs, ref) : inline
   end
@@ -119,17 +114,16 @@ module TypeGenerator::Unions
   # @rbs key_sets: Array[Array[String]]
   # @rbs return: Array[String]
   def unique_keys(key_sets)
-    key_sets.each_with_index.map do |keys, index|
+    key_sets.map.with_index do |keys, index|
       others = key_sets.reject.with_index { |_, other| other == index }.flatten
       (keys - others).first or raise "No distinguishing key among #{key_sets}"
     end
   end
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs union: String
   # @rbs dispatch: TypeGenerator::Dispatch
   # @rbs return: TypeGenerator::file
-  def union_file(defs, union, dispatch)
+  def union_file(union, dispatch)
     variants = [*dispatch.tagged.map(&:last), *dispatch.untagged.map(&:first), TypeGenerator::RAW_HASH]
     from_h = [
       "# @rbs hash: #{TypeGenerator::RAW_HASH}",
@@ -140,7 +134,7 @@ module TypeGenerator::Unions
     ]
     [
       TypeGenerator::Naming.path(union),
-      TypeGenerator::Emit.source("module #{union}", [type_alias(variants), from_h], defs.header)
+      TypeGenerator::Emit.source("module #{union}", [type_alias(variants), from_h])
     ]
   end
 
@@ -155,8 +149,6 @@ module TypeGenerator::Unions
   def dispatch_body(dispatch)
     unless dispatch.tag
       keys = unique_keys(dispatch.untagged.map(&:last))
-      # zip can't see that both arrays have one entry per untagged variant, so it
-      # types each key as nilable.
       keyed = dispatch.untagged.map(&:first).zip(keys) #: Array[[String, String]]
       return key_dispatch(keyed.map { |variant, key| ["hash.key?('#{key}')", ["#{variant}.from_h(hash)"]] }, 'hash')
     end
@@ -197,11 +189,8 @@ module TypeGenerator::Unions
     branches = items.zip(keys).map do |name, key|
       [
         "items.all? { |item| item.key?('#{key}') }",
-        # The index segment makes a variant's parse failure report its position,
-        # and the cast keeps Steep from checking the branch against the first
-        # member of `t` only.
         TypeGenerator::Emit.render(
-          ['items.each_with_index.map', [],
+          ['items.map.with_index', [],
            ['item, index', ["#{TypeGenerator::CHECK}.object", ['item', '[index]', defs.const(name)], nil, nil]],
            "#: Array[#{defs.const(name)}]"],
           6
@@ -218,20 +207,21 @@ module TypeGenerator::Unions
     types = [*items.map { |name| "Array[#{defs.const(name)}]" }, "Array[#{TypeGenerator::RAW_HASH}]"]
     [
       TypeGenerator::Naming.path(union),
-      TypeGenerator::Emit.source("module #{union}", [type_alias(types), from_a], defs.header)
+      TypeGenerator::Emit.source("module #{union}", [type_alias(types), from_a])
     ]
   end
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs const: String
   # @rbs definition: Hash[String, untyped]
   # @rbs return: TypeGenerator::file
-  def enum_file(defs, const, definition)
-    constants = TypeGenerator::Resolve.variants(definition).select { |option| option.key?('const') }.map do |option|
+  def enum_file(const, definition)
+    constants = TypeGenerator::Resolve.variants(definition).filter_map do |option|
+      next unless option.key?('const')
+
       value = option.fetch('const')
       name = (value.is_a?(String) ? value : option.fetch('title')).upcase.gsub(/[^A-Z\d]+/, '_')
       "#{name} = #{TypeGenerator::Emit.enum_value(value)}"
     end
-    [TypeGenerator::Naming.path(const), TypeGenerator::Emit.source("module #{const}", [constants], defs.header)]
+    [TypeGenerator::Naming.path(const), TypeGenerator::Emit.source("module #{const}", [constants])]
   end
 end

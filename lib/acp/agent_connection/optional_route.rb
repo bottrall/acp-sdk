@@ -25,7 +25,7 @@ class ACP::AgentConnection::OptionalRoute
     @rpc_method = rpc_method
     @type = type
     @agent_method = agent_method
-    @path = path&.freeze
+    @path = path&.dup&.freeze
     @system_prompt = system_prompt
     @handle = handle
     freeze
@@ -42,8 +42,6 @@ class ACP::AgentConnection::OptionalRoute
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs return: bool
   def routed?(initialize_response, agent)
-    # The schema gives a per-session method no initialize capability, since an
-    # agent offers it in its session responses.
     path ? advertised?(initialize_response) : agent.respond_to?(agent_method)
   end
 end
