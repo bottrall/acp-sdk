@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Named after the official SDKs' RequestError rather than the schema's Error.
 class ACP::RequestError
   PARSE_ERROR = -32_700 #: Integer
   INVALID_REQUEST = -32_600 #: Integer
@@ -38,9 +37,6 @@ class ACP::RequestError
 
   CONNECTION_CLOSED = new(code: INTERNAL_ERROR, message: 'Connection closed') #: ACP::RequestError
 
-  # Identity rather than code and message: a live peer can answer with the
-  # same pair, and that refusal must not read as a closed connection.
-  #
   # @rbs return: bool
   def connection_closed?
     equal?(CONNECTION_CLOSED)
@@ -68,19 +64,12 @@ class ACP::RequestError
     new(code: INVALID_PARAMS, message: 'Invalid params', data: errors && { errors: errors })
   end
 
-  # The message names the capability so the refusal can be told apart from an
-  # unknown method, though both use the -32601 code.
-  #
   # @rbs capability: String
   # @rbs return: ACP::RequestError
   def self.unadvertised(capability)
     new(code: METHOD_NOT_FOUND, message: "Client does not advertise #{capability}")
   end
 
-  # The message names the mode so the refusal can be told apart from malformed
-  # params. The spec gives elicitation a mode in its params, so an unadvertised
-  # one is invalid params rather than method not found.
-  #
   # @rbs mode: String
   # @rbs return: ACP::RequestError
   def self.unadvertised_mode(mode)
@@ -104,18 +93,12 @@ class ACP::RequestError
     new(code: INTERNAL_ERROR, message: 'Internal error')
   end
 
-  # The message tells a malformed peer reply apart from an internal error a
-  # handler raised, though both use the -32603 code.
-  #
   # @rbs response: untyped
   # @rbs return: ACP::RequestError
   def self.invalid_response(response)
     new(code: INTERNAL_ERROR, message: 'Invalid response', data: response)
   end
 
-  # The message names both versions so logs can tell this local refusal from a
-  # peer's error.
-  #
   # @rbs requested: Integer
   # @rbs returned: Integer
   # @rbs return: ACP::RequestError

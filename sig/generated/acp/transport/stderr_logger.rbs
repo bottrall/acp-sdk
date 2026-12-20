@@ -1,6 +1,5 @@
 # Generated from lib/acp/transport/stderr_logger.rb with RBS::Inline
 
-# The spec sanctions agents logging to stderr.
 class ACP::Transport::StderrLogger
   # @rbs message: String
   # @rbs return: void
