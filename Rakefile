@@ -12,9 +12,11 @@ require_relative 'codegen/type_generator'
 GEMSPEC = 'acp-sdk.gemspec'
 CODEGEN_SIGNATURES = %r{\Asig/[^/]+/codegen/}
 
+requested_tests = ENV.delete('TEST')&.split(',')
+
 Rake::TestTask.new(:test) do |t|
   t.libs << 'test' << 'lib'
-  t.test_files = FileList['test/**/*_test.rb']
+  t.test_files = FileList[*(requested_tests || 'test/**/*_test.rb')]
   t.warning = false
 end
 

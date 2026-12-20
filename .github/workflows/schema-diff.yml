@@ -1,6 +1,3 @@
-# Summarises a schema change for whoever reviews it. It reports rather than
-# gates: the method coverage tests are what fail on an unhandled method.
-
 name: schema-diff
 
 on:
@@ -23,12 +20,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The pull_request checkout is the merge commit, so depth 2 fetches
-          # HEAD^1, the base it merges into.
           fetch-depth: 2
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           bundler-cache: true
-      - run: |
+      - name: Summarise what changed from the base branch's schema, which is the merge commit's first parent
+        run: |
           git archive HEAD^1 schema | tar -x -C "$RUNNER_TEMP"
           bin/diff-schema "$RUNNER_TEMP/schema" >> "$GITHUB_STEP_SUMMARY"
