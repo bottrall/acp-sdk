@@ -5,7 +5,7 @@ require 'acp/types/unstable'
 require 'open3'
 
 describe ACP::Protocol do
-  describe '#advertised?' do
+  describe '.advertised?' do
     path = %i[agent_capabilities load_session].freeze
 
     def initialize_response(agent_capabilities = nil)
@@ -33,7 +33,7 @@ describe ACP::Protocol do
     end
   end
 
-  describe '#mcp_acp_advertised?' do
+  describe '.mcp_acp_advertised?' do
     it 'is false when the unstable types are not loaded' do
       out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
         require 'acp/sdk'
@@ -102,7 +102,7 @@ describe ACP::Protocol do
     end
   end
 
-  describe '#auth_status_advertised?' do
+  describe '.auth_status_advertised?' do
     it 'is false when the unstable types are not loaded' do
       out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
         require 'acp/sdk'
@@ -137,7 +137,7 @@ describe ACP::Protocol do
     end
   end
 
-  describe '#unstable_client_capabilities' do
+  describe '.unstable_client_capabilities' do
     it 'is nil when the unstable types are not loaded' do
       out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
         require 'acp/sdk'
