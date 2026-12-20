@@ -558,7 +558,7 @@ describe ACP::ClientConnection do
   )
 
   describe 'cancel_session' do
-    it 'notifies session/cancel, then cancels the pending permission requests of the session' do
+    it 'notifies session/cancel before cancelling pending permission requests, so their cancelled replies follow it' do
       notification = ACP::Types::CancelNotification.new(session_id: 's1')
       connection.cancel_session(notification)
 
@@ -655,7 +655,7 @@ describe ACP::ClientConnection do
   end
 
   describe 'mcp_message_notification' do
-    it 'notifies mcp/message with the notification' do
+    it 'notifies mcp/message ungated, since a notification has no reply to carry a refusal' do
       notification = ACP::Types::Unstable::MessageMcpNotification.new(
         server_id: 'srv_1', request_id: 'mcp_1', method: 'notifications/progress', params: { 'progress' => 1 }
       )

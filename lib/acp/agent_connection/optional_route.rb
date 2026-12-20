@@ -42,8 +42,6 @@ class ACP::AgentConnection::OptionalRoute
   # @rbs agent: ACP::AgentConnection::_Agent
   # @rbs return: bool
   def routed?(initialize_response, agent)
-    # The schema gives a per-session method no initialize capability, since an
-    # agent offers it in its session responses.
     path ? advertised?(initialize_response) : agent.respond_to?(agent_method)
   end
 end

@@ -72,8 +72,6 @@ class ACP::AgentConnection::Client
     @peer.cancel_requests
   end
 
-  # Always false off a handler thread.
-  #
   # @rbs return: bool
   def cancelled?
     !!@peer.cancellation&.cancelled?
@@ -166,8 +164,6 @@ class ACP::AgentConnection::Client
     nil
   end
 
-  # Extension methods have no schema to parse the result into.
-  #
   # @rbs method: String
   # @rbs params: untyped
   # @rbs return: (Hash[String, untyped] | ACP::RequestError)

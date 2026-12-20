@@ -22,11 +22,6 @@ class ACP::ClientConnection::Elicitations
     @lock.synchronize { @outstanding[elicitation_id] = true }
   end
 
-  # The spec requires a completion for an unknown or already-completed
-  # elicitation id to be ignored, so only an id registered by a served
-  # url-mode request reaches the handler. It runs on the transport's reader
-  # thread, so it must return quickly.
-  #
   # @rbs params: untyped
   # @rbs return: void
   def complete(params)

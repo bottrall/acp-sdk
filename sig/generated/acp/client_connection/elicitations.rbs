@@ -18,11 +18,6 @@ class ACP::ClientConnection::Elicitations
   # @rbs return: void
   def register: (String elicitation_id) -> void
 
-  # The spec requires a completion for an unknown or already-completed
-  # elicitation id to be ignored, so only an id registered by a served
-  # url-mode request reaches the handler. It runs on the transport's reader
-  # thread, so it must return quickly.
-  #
   # @rbs params: untyped
   # @rbs return: void
   def complete: (untyped params) -> void
