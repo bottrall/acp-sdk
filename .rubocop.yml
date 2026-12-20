@@ -29,6 +29,12 @@ Naming/MethodParameterName:
   AllowedNames:
     - fs
 
+Bottrall/RequireTestFile:
+  Exclude:
+    # codegen/ writes these from the vendored schemas: they're tested through the generator's tests, not one test
+    # file per generated type.
+    - lib/acp/types/**/*
+
 Bottrall/NoMocking:
   OwnedNamespaces:
     - ACP

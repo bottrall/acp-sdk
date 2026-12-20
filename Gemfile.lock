@@ -93,10 +93,10 @@ GEM
       parser (>= 3.3.7.2)
       prism (>= 1.7)
       racc
-    rubocop-bottrall (0.2.0)
+    rubocop-bottrall (0.4.1)
       lint_roller (~> 1.1)
       rubocop (>= 1.72, < 2)
-      rubocop-minitest (~> 0.37)
+      rubocop-minitest (~> 0.41)
       rubocop-performance (~> 1.24)
       rubocop-rake (~> 0.7)
     rubocop-minitest (0.41.0)
@@ -153,7 +153,7 @@ DEPENDENCIES
   rake (~> 13.0)
   rbs (~> 4.2)
   rbs-inline (~> 0.14)
-  rubocop-bottrall (~> 0.1)
+  rubocop-bottrall (~> 0.4)
   steep (~> 2.1)
 
 CHECKSUMS
@@ -200,7 +200,7 @@ CHECKSUMS
   reline (0.7.0) sha256=5b012d8e55dbf9d450f12bde2cf7d15ff546ae80b3f8f3b30e570d431815583d
   rubocop (1.93.0) sha256=cb675628d17fe21dfab42f84848040ca2785c22ee4df41c888bfc404f3e74684
   rubocop-ast (1.54.0) sha256=11f7cadec54e593e905b1bb78f2b28bdd4b8e13b34cb82fe49c876e3dd5008c1
-  rubocop-bottrall (0.2.0) sha256=902fb13624b9baf2d465c24dfe649a1ba72eb327ca3c7bad21ab22064bd94bf3
+  rubocop-bottrall (0.4.1) sha256=ea783e74af4e842b0b5680085e25908f4dccc2ec32278294eb678e221e04496b
   rubocop-minitest (0.41.0) sha256=c15bfe00134a30c8a00ce670b07ecc80440455ba277b8682cf0d515c98ee7426
   rubocop-performance (1.27.0) sha256=eeeb1374d062a368ee1c787b70eb0b0cc4b184cb1f8565f424760946146d61ce
   rubocop-rake (0.7.1) sha256=3797f2b6810c3e9df7376c26d5f44f3475eda59eb1adc38e6f62ecf027cbae4d
