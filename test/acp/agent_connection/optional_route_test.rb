@@ -29,6 +29,13 @@ describe ACP::AgentConnection::OptionalRoute do
       assert_equal [true, true], [route.frozen?, route.path.frozen?]
     end
 
+    it 'leaves the path it was given unfrozen' do
+      path = %i[capabilities flag]
+      build.call(path)
+
+      refute_predicate path, :frozen?
+    end
+
     it 'keeps a nil path for a per-session method' do
       assert_nil build.call(nil).path
     end
