@@ -51,7 +51,7 @@ module TypeGenerator::Emit
   def initialize_method(fields)
     required, optional = fields.partition(&:required?)
     defaults = optional.map { |field| "#{field.attr}: #{field.clearable? ? ':unset' : 'nil'}" }
-    params = [*required.map { |field| "#{field.attr}:" }, *defaults]
+    params = required.map { |field| "#{field.attr}:" } + defaults
     [
       *fields.map { |field| "# @rbs #{field.attr}: #{rbs_type(field)}" },
       '# @rbs return: void',
@@ -127,7 +127,7 @@ module TypeGenerator::Emit
 
   # @rbs items: Array[untyped]
   # @rbs return: Array[[untyped, String]]
-  def commas(items) = items.each_with_index.map { |item, index| [item, index == items.size - 1 ? '' : ','] }
+  def commas(items) = items.map.with_index { |item, index| [item, index == items.size - 1 ? '' : ','] }
 
   # @rbs field: TypeGenerator::Field
   # @rbs return: TypeGenerator::expression

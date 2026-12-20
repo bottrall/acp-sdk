@@ -90,7 +90,7 @@ module TypeGenerator::Unions
   # @rbs tag: String?
   # @rbs return: Array[TypeGenerator::Field]
   def variant_fields(defs, option, tag)
-    inline = TypeGenerator::Resolve.fields(defs, option, except: [tag].compact)
+    inline = TypeGenerator::Resolve.fields(defs, option, except: tag ? [tag] : [])
     ref = variant_ref(option)
     ref ? inline + TypeGenerator::Resolve.object_fields(defs, ref) : inline
   end
@@ -119,7 +119,7 @@ module TypeGenerator::Unions
   # @rbs key_sets: Array[Array[String]]
   # @rbs return: Array[String]
   def unique_keys(key_sets)
-    key_sets.each_with_index.map do |keys, index|
+    key_sets.map.with_index do |keys, index|
       others = key_sets.reject.with_index { |_, other| other == index }.flatten
       (keys - others).first or raise "No distinguishing key among #{key_sets}"
     end

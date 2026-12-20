@@ -258,7 +258,7 @@ module TypeGenerator::Resolve
     # Each variant class stamps its own discriminator value, so a parent that
     # also declares the discriminator would take it twice.
     tag = TypeGenerator::Unions.variant_consts(defs, union, definition).tag
-    [*fields(defs, definition, except: [tag].compact, clearable:), flattened]
+    [*fields(defs, definition, except: tag ? [tag] : [], clearable:), flattened]
   end
 
   # @rbs defs: TypeGenerator::Schema
