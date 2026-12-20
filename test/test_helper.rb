@@ -4,6 +4,9 @@ require 'minitest/autorun'
 require 'minitest/spec'
 require 'json'
 require 'acp/sdk'
+require 'support/assert_raises_with_message'
+require 'support/test_order'
+require 'support/test_order_reporter'
 
 SCHEMA_METHODS = %w[meta.json meta.unstable.json]
                  .map { |file| JSON.parse(File.read(File.expand_path("../schema/#{file}", __dir__))) }
@@ -52,3 +55,4 @@ module RaisedError
 end
 
 Minitest::Test.include(RaisedError)
+Minitest.register_plugin(TestOrder) if ENV.key?('TEST_ORDER_REPORT')

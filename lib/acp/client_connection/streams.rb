@@ -51,7 +51,10 @@ class ACP::ClientConnection::Streams
     requester = Thread.new do
       @sender.request(method, params)
     ensure
-      @lock.synchronize { @streams.delete(session_id)&.close }
+      @lock.synchronize do
+        @streams.delete(session_id)
+        queue.close
+      end
     end
     while (update = queue.pop)
       yield update

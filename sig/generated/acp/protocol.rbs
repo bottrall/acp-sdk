@@ -9,14 +9,17 @@ module ACP::Protocol
   def advertised?: (untyped capabilities, Array[Symbol] path) -> bool
 
   # @rbs capabilities: (ACP::Types::AgentCapabilities | ACP::Types::Unstable::AgentCapabilities | Hash[String, untyped])
+  # @rbs unstable: bool
   # @rbs return: bool
-  def mcp_acp_advertised?: (ACP::Types::AgentCapabilities | ACP::Types::Unstable::AgentCapabilities | Hash[String, untyped] capabilities) -> bool
+  def mcp_acp_advertised?: (ACP::Types::AgentCapabilities | ACP::Types::Unstable::AgentCapabilities | Hash[String, untyped] capabilities, ?unstable: bool) -> bool
 
   # @rbs capabilities: Hash[String, untyped]
+  # @rbs unstable: bool
   # @rbs return: bool
-  def auth_status_advertised?: (Hash[String, untyped] capabilities) -> bool
+  def auth_status_advertised?: (Hash[String, untyped] capabilities, ?unstable: bool) -> bool
 
   # @rbs capabilities: Hash[String, untyped]
+  # @rbs unstable: bool
   # @rbs return: ACP::Types::Unstable::ClientCapabilities?
-  def unstable_client_capabilities: (Hash[String, untyped] capabilities) -> ACP::Types::Unstable::ClientCapabilities?
+  def unstable_client_capabilities: (Hash[String, untyped] capabilities, ?unstable: bool) -> ACP::Types::Unstable::ClientCapabilities?
 end
