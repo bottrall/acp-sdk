@@ -39,10 +39,10 @@ describe TypeGenerator do
   describe TypeGenerator::Schema do
     defs = { 'Step' => { 'type' => 'object' }, 'Mug' => { 'type' => 'object' } }
     stable = TypeGenerator::Schema.new(defs)
-    unstable = TypeGenerator::Schema.new(defs, header: TypeGenerator::UNSTABLE_HEADER, twins: ['Step'])
+    unstable = TypeGenerator::Schema.new(defs, twins: ['Step'])
 
-    it 'defaults to a frozen schema with the stable header' do
-      assert_equal [TypeGenerator::HEADER, true], [stable.header, stable.frozen?]
+    it 'is frozen' do
+      assert_predicate stable, :frozen?
     end
 
     it 'fetches a def by name' do
@@ -104,11 +104,11 @@ describe TypeGenerator do
     end
 
     describe '#with_subsumed' do
-      it 'keeps the defs, header and twins' do
+      it 'keeps the defs and twins' do
         subsumed = unstable.with_subsumed('Mug' => 'ACP::Types::Vessel::Cup')
 
-        assert_equal [defs.fetch('Step'), TypeGenerator::UNSTABLE_HEADER, 'ACP::Types::Unstable::Step', false],
-                     [subsumed.fetch('Step'), subsumed.header, subsumed.const('Step'), subsumed.generated?('Mug')]
+        assert_equal [defs.fetch('Step'), 'ACP::Types::Unstable::Step', false],
+                     [subsumed.fetch('Step'), subsumed.const('Step'), subsumed.generated?('Mug')]
       end
     end
   end

@@ -62,11 +62,10 @@ module TypeGenerator::Unions
   # @rbs return: Array[String]
   def unique_keys: (Array[Array[String]] key_sets) -> Array[String]
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs union: String
   # @rbs dispatch: TypeGenerator::Dispatch
   # @rbs return: TypeGenerator::file
-  def union_file: (TypeGenerator::Schema defs, String union, TypeGenerator::Dispatch dispatch) -> TypeGenerator::file
+  def union_file: (String union, TypeGenerator::Dispatch dispatch) -> TypeGenerator::file
 
   # @rbs types: Array[String]
   # @rbs return: Array[String]
@@ -87,9 +86,8 @@ module TypeGenerator::Unions
   # @rbs return: TypeGenerator::file
   def array_union_file: (TypeGenerator::Schema defs, String union, Hash[String, untyped] definition) -> TypeGenerator::file
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs const: String
   # @rbs definition: Hash[String, untyped]
   # @rbs return: TypeGenerator::file
-  def enum_file: (TypeGenerator::Schema defs, String const, Hash[String, untyped] definition) -> TypeGenerator::file
+  def enum_file: (String const, Hash[String, untyped] definition) -> TypeGenerator::file
 end

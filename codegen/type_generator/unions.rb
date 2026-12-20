@@ -21,19 +21,19 @@ module TypeGenerator::Unions
     untagged = variants.untagged
     tagged_classes = variants.tagged.map do |option, variant|
       value = option.dig('properties', tag, 'const')
-      TypeGenerator::Emit.class_file(defs, variant, variant_fields(defs, option, tag), tag: tag && [tag, value])
+      TypeGenerator::Emit.class_file(variant, variant_fields(defs, option, tag), tag: tag && [tag, value])
     end
     untagged_classes = untagged.filter_map do |option, variant|
       next unless variant.start_with?("#{union}::")
 
-      TypeGenerator::Emit.class_file(defs, variant, variant_fields(defs, option, tag))
+      TypeGenerator::Emit.class_file(variant, variant_fields(defs, option, tag))
     end
     dispatch = TypeGenerator::Dispatch.new(
       tag:,
       tagged: variants.tagged.map { |option, variant| [option.dig('properties', tag, 'const'), variant] },
       untagged: untagged.map { |option, variant| [variant, required_keys(defs, option)] }
     )
-    [union_file(defs, union, dispatch), *tagged_classes, *untagged_classes]
+    [union_file(union, dispatch), *tagged_classes, *untagged_classes]
   end
 
   # @rbs defs: TypeGenerator::Schema
@@ -125,11 +125,10 @@ module TypeGenerator::Unions
     end
   end
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs union: String
   # @rbs dispatch: TypeGenerator::Dispatch
   # @rbs return: TypeGenerator::file
-  def union_file(defs, union, dispatch)
+  def union_file(union, dispatch)
     variants = [*dispatch.tagged.map(&:last), *dispatch.untagged.map(&:first), TypeGenerator::RAW_HASH]
     from_h = [
       "# @rbs hash: #{TypeGenerator::RAW_HASH}",
@@ -140,7 +139,7 @@ module TypeGenerator::Unions
     ]
     [
       TypeGenerator::Naming.path(union),
-      TypeGenerator::Emit.source("module #{union}", [type_alias(variants), from_h], defs.header)
+      TypeGenerator::Emit.source("module #{union}", [type_alias(variants), from_h])
     ]
   end
 
@@ -201,7 +200,7 @@ module TypeGenerator::Unions
         # and the cast keeps Steep from checking the branch against the first
         # member of `t` only.
         TypeGenerator::Emit.render(
-          ['items.each_with_index.map', [],
+          ['items.map.with_index', [],
            ['item, index', ["#{TypeGenerator::CHECK}.object", ['item', '[index]', defs.const(name)], nil, nil]],
            "#: Array[#{defs.const(name)}]"],
           6
@@ -218,20 +217,19 @@ module TypeGenerator::Unions
     types = [*items.map { |name| "Array[#{defs.const(name)}]" }, "Array[#{TypeGenerator::RAW_HASH}]"]
     [
       TypeGenerator::Naming.path(union),
-      TypeGenerator::Emit.source("module #{union}", [type_alias(types), from_a], defs.header)
+      TypeGenerator::Emit.source("module #{union}", [type_alias(types), from_a])
     ]
   end
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs const: String
   # @rbs definition: Hash[String, untyped]
   # @rbs return: TypeGenerator::file
-  def enum_file(defs, const, definition)
+  def enum_file(const, definition)
     constants = TypeGenerator::Resolve.variants(definition).select { |option| option.key?('const') }.map do |option|
       value = option.fetch('const')
       name = (value.is_a?(String) ? value : option.fetch('title')).upcase.gsub(/[^A-Z\d]+/, '_')
       "#{name} = #{TypeGenerator::Emit.enum_value(value)}"
     end
-    [TypeGenerator::Naming.path(const), TypeGenerator::Emit.source("module #{const}", [constants], defs.header)]
+    [TypeGenerator::Naming.path(const), TypeGenerator::Emit.source("module #{const}", [constants])]
   end
 end

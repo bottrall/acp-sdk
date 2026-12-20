@@ -73,12 +73,6 @@ describe TypeGenerator::Plan do
                    plan.unstable_files(stable.fetch('$defs'), unstable).keys.sort
     end
 
-    it 'generates under the unstable header' do
-      assert plan.unstable_files(stable.fetch('$defs'), unstable)
-                 .fetch('unstable/step.rb')
-                 .start_with?(TypeGenerator::UNSTABLE_HEADER)
-    end
-
     it 'requires every file it generated, the aliases after the classes' do
       added = { '$defs' => stable.fetch('$defs').merge('Vessel' => vessel.merge('x-method' => true), 'Mug' => object) }
       files = plan.unstable_files(stable.fetch('$defs'), added)
@@ -353,11 +347,11 @@ describe TypeGenerator::Plan do
   end
 
   describe '.alias_file' do
-    it "assigns the target to the def's constant, declared to RBS as a class alias, under the schema header" do
-      pass = schema({}, header: "# header\n", twins: %w[Mug])
+    it "assigns the target to the def's constant, declared to RBS as a class alias, under the magic comment" do
+      pass = schema({}, twins: %w[Mug])
 
       assert_equal ['unstable/mug.rb', <<~RUBY], plan.alias_file(pass, 'Mug', 'ACP::Types::Vessel::Cup')
-        # header
+        # frozen_string_literal: true
 
         # @rbs!
         #   class ACP::Types::Unstable::Mug = ACP::Types::Vessel::Cup

@@ -94,8 +94,8 @@ describe TypeGenerator::Resolve do
   end
 
   def class_file_call(call)
-    name, schema, const, fields = call
-    [name, schema, const, fields.map { |field| field_facets(field) }]
+    name, const, fields = call
+    [name, const, fields.map { |field| field_facets(field) }]
   end
 
   def recording(mod, *names)
@@ -218,7 +218,7 @@ describe TypeGenerator::Resolve do
     it "emits the enum file of an enum def under the def's own constant" do
       files = recording(TypeGenerator::Unions, :enum_file) { resolver.definition_files(defs, 'Mode') }
 
-      assert_equal [[:enum_file, defs, defs.const('Mode'), mode]], files
+      assert_equal [[:enum_file, defs.const('Mode'), mode]], files
     end
 
     it 'emits nothing for a primitive def' do
@@ -665,7 +665,7 @@ describe TypeGenerator::Resolve do
       fields = resolver.object_fields(defs, 'Step').map { |field| field_facets(field) }
       files = recording(TypeGenerator::Emit, :class_file) { resolver.object_files(defs, 'Step') }
 
-      assert_equal([[:class_file, defs, defs.const('Step'), fields]], files.map { |call| class_file_call(call) })
+      assert_equal([[:class_file, defs.const('Step'), fields]], files.map { |call| class_file_call(call) })
     end
 
     it 'follows the class file of a def with variants with the files of its flattened union' do
@@ -676,7 +676,7 @@ describe TypeGenerator::Resolve do
 
       assert_equal(
         [
-          [:class_file, defs, defs.const('SessionConfigOption'), fields],
+          [:class_file, defs.const('SessionConfigOption'), fields],
           :union_files, defs, resolver.flattened_union(defs, 'SessionConfigOption'), session_config_option
         ],
         [class_file_call(class_file), *union_files]

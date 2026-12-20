@@ -13,8 +13,6 @@ module TypeGenerator
 
   HEADER: ::String
 
-  UNSTABLE_HEADER: ::String
-
   MAX_LINE_LENGTH: ::Integer
 
   # schemars flattens these Rust enums into their parent object without naming
@@ -129,15 +127,11 @@ module TypeGenerator
 
     @subsumed: Hash[String, String]?
 
-    # @dynamic header
-    attr_reader header: String
-
     # @rbs defs: Hash[String, Hash[String, untyped]]
-    # @rbs header: String
     # @rbs twins: Array[String]?
     # @rbs subsumed: Hash[String, String]?
     # @rbs return: void
-    def initialize: (Hash[String, Hash[String, untyped]] defs, ?header: String, ?twins: Array[String]?, ?subsumed: Hash[String, String]?) -> void
+    def initialize: (Hash[String, Hash[String, untyped]] defs, ?twins: Array[String]?, ?subsumed: Hash[String, String]?) -> void
 
     # @rbs name: String
     # @rbs return: Hash[String, untyped]

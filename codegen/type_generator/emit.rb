@@ -3,28 +3,26 @@
 module TypeGenerator::Emit
   extend self
 
-  # @rbs defs: TypeGenerator::Schema
   # @rbs const: String
   # @rbs fields: Array[TypeGenerator::Field]
   # @rbs tag: [String, String]?
   # @rbs return: TypeGenerator::file
-  def class_file(defs, const, fields, tag: nil)
+  def class_file(const, fields, tag: nil)
     sections = [
       *fields.map { |field| attr_reader(field) },
       initialize_method(fields),
       from_h_method(const, fields),
       to_h_method(fields, tag)
     ]
-    [TypeGenerator::Naming.path(const), source("class #{const}", sections, defs.header)]
+    [TypeGenerator::Naming.path(const), source("class #{const}", sections)]
   end
 
   # @rbs opening: String
   # @rbs sections: Array[Array[String]]
-  # @rbs header: String
   # @rbs return: String
-  def source(opening, sections, header)
+  def source(opening, sections)
     body = sections.map { |lines| indent(lines, 2).join("\n") }.join("\n\n")
-    "#{header}\n#{opening}\n#{body}\nend\n"
+    "#{TypeGenerator::HEADER}\n#{opening}\n#{body}\nend\n"
   end
 
   # @rbs lines: Array[String]
@@ -69,7 +67,6 @@ module TypeGenerator::Emit
   # @rbs fields: Array[TypeGenerator::Field]
   # @rbs return: Array[String]
   def from_h_method(const, fields)
-    param = fields.empty? ? '_hash' : 'hash'
     expressions = fields.to_h { |field| [field, from_expression(field)] }
     blocky = fields.select { |field| piece_block(expressions.fetch(field)) }
     args = fields.map do |field|
@@ -78,13 +75,22 @@ module TypeGenerator::Emit
     end #: Array[[String, TypeGenerator::expression?]]
     temps = blocky.map { |field| render(expressions.fetch(field), 4, "#{field.attr} = ") }
     [
-      "# @rbs #{param}: #{TypeGenerator::RAW_HASH}",
-      "# @rbs return: #{const}",
-      "def self.from_h(#{param})",
+      *from_h_signature(const, fields),
       *temps.flat_map { |lines| indent(lines, 2) },
       *indent(new_call(args, 4), 2),
       'end'
     ]
+  end
+
+  # @rbs const: String
+  # @rbs fields: Array[TypeGenerator::Field]
+  # @rbs return: Array[String]
+  def from_h_signature(const, fields)
+    if fields.empty?
+      ["# @rbs (#{TypeGenerator::RAW_HASH} _hash) -> #{const}", 'def self.from_h(_hash)']
+    else
+      ["# @rbs hash: #{TypeGenerator::RAW_HASH}", "# @rbs return: #{const}", 'def self.from_h(hash)']
+    end
   end
 
   # @rbs args: Array[[String, TypeGenerator::expression?]]
