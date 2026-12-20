@@ -209,7 +209,7 @@ module TypeGenerator::Emit
   # @rbs clearable: bool
   # @rbs return: Array[String]
   def guard_options(nilable, clearable)
-    { allow_nil: nilable, allow_unset: clearable }.select { |_, set| set }.map { |name, _| "#{name}: true" }
+    { allow_nil: nilable, allow_unset: clearable }.filter_map { |name, set| "#{name}: true" if set }
   end
 
   # @rbs min: Numeric?

@@ -225,7 +225,9 @@ module TypeGenerator::Unions
   # @rbs definition: Hash[String, untyped]
   # @rbs return: TypeGenerator::file
   def enum_file(const, definition)
-    constants = TypeGenerator::Resolve.variants(definition).select { |option| option.key?('const') }.map do |option|
+    constants = TypeGenerator::Resolve.variants(definition).filter_map do |option|
+      next unless option.key?('const')
+
       value = option.fetch('const')
       name = (value.is_a?(String) ? value : option.fetch('title')).upcase.gsub(/[^A-Z\d]+/, '_')
       "#{name} = #{TypeGenerator::Emit.enum_value(value)}"
