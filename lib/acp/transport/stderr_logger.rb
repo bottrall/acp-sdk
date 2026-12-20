@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# The spec sanctions agents logging to stderr.
 class ACP::Transport::StderrLogger
   # @rbs message: String
   # @rbs return: void

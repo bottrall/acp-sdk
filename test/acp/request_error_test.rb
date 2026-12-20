@@ -106,7 +106,7 @@ describe ACP::RequestError do
   end
 
   describe '.unadvertised_mode' do
-    it 'builds a -32602 error naming the mode the client lacks' do
+    it 'builds a -32602 error naming the mode the client lacks, because the spec puts the mode in the params' do
       error = ACP::RequestError.unadvertised_mode('elicitation.form')
 
       assert_equal(
