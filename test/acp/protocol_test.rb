@@ -6,28 +6,30 @@ require 'open3'
 
 describe ACP::Protocol do
   describe '#advertised?' do
-    response_class = Struct.new(:capabilities)
-    capabilities_class = Struct.new(:flag)
-    path = %i[capabilities flag].freeze
+    path = %i[agent_capabilities load_session].freeze
+
+    def initialize_response(agent_capabilities = nil)
+      ACP::Types::InitializeResponse.new(protocol_version: 1, agent_capabilities:)
+    end
+
+    def loading(load_session) = initialize_response(ACP::Types::AgentCapabilities.new(load_session:))
 
     it 'is true when the path leads to a truthy value' do
-      assert_same true, ACP::Protocol.advertised?(response_class.new(capabilities_class.new(Object.new)), path)
+      assert_same true, ACP::Protocol.advertised?(loading(false), %i[agent_capabilities])
     end
 
     it 'is false when the path leads to nil or false' do
-      answers = [nil, false].map do |flag|
-        ACP::Protocol.advertised?(response_class.new(capabilities_class.new(flag)), path)
-      end
+      answers = [nil, false].map { |flag| ACP::Protocol.advertised?(loading(flag), path) }
 
       assert_equal [false, false], answers
     end
 
     it 'is false when a node along the path lacks the reader' do
-      assert_same false, ACP::Protocol.advertised?(response_class.new(Object.new), path)
+      assert_same false, ACP::Protocol.advertised?(loading(true), %i[protocol_version load_session])
     end
 
     it 'is false when a node along the path is nil' do
-      assert_same false, ACP::Protocol.advertised?(response_class.new(nil), path)
+      assert_same false, ACP::Protocol.advertised?(initialize_response, path)
     end
   end
 
