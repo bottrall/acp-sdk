@@ -3,3 +3,4 @@
 /.bundle/
 /.gem_rbs_collection/
 /.claude/worktrees/
+/vendor/

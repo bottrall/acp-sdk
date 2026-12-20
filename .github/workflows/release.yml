@@ -1,11 +1,3 @@
-# Each push to main updates release-please's release PR. Merging that PR
-# creates the vX.Y.Z release, and this workflow then builds and publishes the
-# gem. It doesn't re-run CI: the release PR's checks already passed. Publishing
-# lives here rather than on a `release` event because releases created with the
-# default GITHUB_TOKEN don't trigger other workflows. The gem's RubyGems trusted
-# publisher is pinned to this file name and the `release` environment; change
-# either and publishing stops.
-
 name: release
 
 on:
@@ -31,10 +23,8 @@ jobs:
       - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         id: release
 
-  # release-please bumps version.rb and the gem's entry in Gemfile.lock, but not
-  # the lockfile's CHECKSUMS section, and CI installs the bundle in frozen mode,
-  # so the release PR needs `bundle lock` run on it to pass.
   lockfile:
+    name: Lock the release PR, since release-please leaves Gemfile.lock's CHECKSUMS stale
     needs: release-please
     if: needs.release-please.outputs.pr != ''
     runs-on: ubuntu-latest
@@ -53,9 +43,8 @@ jobs:
           git commit -am "chore: update Gemfile.lock to the new version"
           git push
 
-  # Building runs the dev bundle, so it happens here, without the publishing
-  # credentials, and hands publish the gem file it built.
   build:
+    name: Build the gem without the credentials publish can mint
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
@@ -95,18 +84,14 @@ jobs:
         with:
           name: gem
           path: pkg
-      # RubyGems lets trusted publishing create a new gem only when the token
-      # exchange names the account that will own it, and no release of
-      # rubygems/configure-rubygems-credentials sends that `owner` yet.
-      - name: Exchange the OIDC token for a RubyGems API key
+      - name: Exchange the OIDC token for a RubyGems API key, naming the gem's owner
         env:
-          # bottrall's RubyGems.org user ID.
-          RUBYGEMS_OWNER: "240211"
+          BOTTRALL_RUBYGEMS_USER_ID: "240211"
         shell: bash
         run: |
           jwt=$(curl -sS --fail-with-body -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=rubygems.org" | jq -r .value)
-          response=$(jq -n --arg jwt "$jwt" --arg owner "$RUBYGEMS_OWNER" '{jwt: $jwt, owner: $owner}' |
+          response=$(jq -n --arg jwt "$jwt" --arg owner "$BOTTRALL_RUBYGEMS_USER_ID" '{jwt: $jwt, owner: $owner}' |
             curl -sS -X POST -H "Content-Type: application/json" --data @- \
               https://rubygems.org/api/v1/oidc/trusted_publisher/exchange_token)
           key=$(jq -r '.rubygems_api_key // empty' <<<"$response")
@@ -116,6 +101,5 @@ jobs:
           fi
           echo "::add-mask::${key}"
           echo "GEM_HOST_API_KEY=${key}" >> "$GITHUB_ENV"
-      # The file name carries the version the gemspec built, so a tag that
-      # doesn't match it fails here rather than publishing the wrong version.
-      - run: gem push "pkg/acp-sdk-${TAG#v}.gem"
+      - name: Push the gem, failing unless the gemspec built the tag's version
+        run: gem push "pkg/acp-sdk-${TAG#v}.gem"
