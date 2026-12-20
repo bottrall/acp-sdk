@@ -25,7 +25,7 @@ class ACP::AgentConnection::OptionalRoute
     @rpc_method = rpc_method
     @type = type
     @agent_method = agent_method
-    @path = path&.freeze
+    @path = path&.dup&.freeze
     @system_prompt = system_prompt
     @handle = handle
     freeze
