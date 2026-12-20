@@ -103,6 +103,10 @@ namespace :types do
   end
 end
 
+def signature_files(pattern)
+  Dir[pattern].to_h { |path| [path, File.read(path)] }
+end
+
 namespace :rbs do
   desc 'Fail if rbs_collection.lock.yaml is out of date with rbs_collection.yaml or Gemfile.lock'
   task :collection_check do
@@ -135,6 +139,41 @@ namespace :rbs do
     end
     abort "sig/manual files without a lib or codegen counterpart: #{stale.join(', ')}" unless stale.empty?
   end
+
+  desc 'Fail if a class sig/ declares `< Data` is declared again anywhere in sig/'
+  task :lint_data do
+    require_relative 'rakelib/sig_check'
+
+    offences = SigCheck.reopened_data_classes(signature_files('sig/**/*.rbs'))
+    abort offences.join("\n") unless offences.empty?
+  end
+
+  desc 'Fail if sig/generated has a parameter `untyped` although its # @rbs tag gives it a type'
+  task :lint_tags do
+    require_relative 'rakelib/sig_check'
+
+    offences = SigCheck.untyped_tagged_parameters(signature_files('sig/generated/**/*.rbs'))
+    abort offences.join("\n") unless offences.empty?
+  end
+
+  desc 'Fail if a signature the gem ships names a type that only sig/_private declares'
+  task :validate_shipped do
+    require 'steep'
+    require_relative 'rakelib/sig_check'
+
+    steepfile = Pathname('Steepfile').expand_path
+    project = Steep::Project.new(steepfile_path: steepfile)
+    Steep::Project::DSL.parse(project, steepfile.read, filename: steepfile.to_s)
+    errors = SigCheck.shipped_errors(project.targets.fetch(0).new_env_loader, %w[sig/generated sig/manual])
+    next if errors.empty?
+
+    abort [
+      *errors,
+      'A project that installs the gem loads sig/generated and sig/manual, not sig/_private: declare the type ' \
+      'in sig/manual, as an interface of the methods used, an empty module when a signature extends or ' \
+      'includes it, or an empty class when one inherits from it'
+    ].join("\n")
+  end
 end
 
 namespace :steep do
@@ -144,8 +183,11 @@ namespace :steep do
   end
 end
 
-desc 'Check generated types and RBS signatures are current, then type-check'
-task typecheck: %w[types:check rbs:check rbs:collection_check rbs:lint_manual steep:check]
+desc 'Check generated types and RBS signatures are current, lint the signatures, then type-check'
+task typecheck: %w[
+  types:check rbs:check rbs:collection_check rbs:lint_manual rbs:lint_data rbs:lint_tags rbs:validate_shipped
+  steep:check
+]
 
 desc 'Install the RBS collection'
 task :setup do
