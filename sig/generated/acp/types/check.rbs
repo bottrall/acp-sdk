@@ -51,9 +51,9 @@ module ACP::Types::Check
   # @rbs classes: Array[untyped]
   # @rbs allow_nil: bool
   # @rbs allow_unset: bool
-  # @rbs ?&items: (untyped, Array[String | Integer]) -> void
+  # @rbs &items: ? (untyped, Array[String | Integer]) -> void
   # @rbs return: untyped
-  def self.one_of: (untyped value, String | Array[String | Integer] path, Array[untyped] classes, ?allow_nil: bool, ?allow_unset: bool) ?{ (?) -> untyped } -> untyped
+  def self.one_of: (untyped value, String | Array[String | Integer] path, Array[untyped] classes, ?allow_nil: bool, ?allow_unset: bool) ?{ (untyped, Array[String | Integer]) -> void } -> untyped
 
   # @rbs value: untyped
   # @rbs path: String | Array[String | Integer]

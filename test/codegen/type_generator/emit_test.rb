@@ -21,13 +21,11 @@ describe TypeGenerator::Emit do
   end
 
   describe '.class_file' do
-    it 'files the class at its Plan path, under the schema header, with a section per accessor and method' do
-      defs = TypeGenerator::Schema.new({}, header: "# header\n")
-
-      file = emit.class_file(defs, 'ACP::Types::Note', [field('text')])
+    it 'files the class at its Plan path, under the magic comment, with a section per accessor and method' do
+      file = emit.class_file('ACP::Types::Note', [field('text')])
 
       assert_equal [TypeGenerator::Naming.path('ACP::Types::Note'), <<~RUBY], file
-        # header
+        # frozen_string_literal: true
 
         class ACP::Types::Note
           # @dynamic text
@@ -55,12 +53,10 @@ describe TypeGenerator::Emit do
     end
 
     it 'hands the tag to to_h and emits no accessor section for a fieldless class' do
-      defs = TypeGenerator::Schema.new({}, header: "# header\n")
-
-      _path, source = emit.class_file(defs, 'ACP::Types::Blend::Tagged', [], tag: %w[type tagged])
+      _path, source = emit.class_file('ACP::Types::Blend::Tagged', [], tag: %w[type tagged])
 
       assert_equal <<~RUBY, source
-        # header
+        # frozen_string_literal: true
 
         class ACP::Types::Blend::Tagged
           # @rbs return: void
@@ -68,8 +64,7 @@ describe TypeGenerator::Emit do
             freeze
           end
 
-          # @rbs _hash: #{raw_hash}
-          # @rbs return: ACP::Types::Blend::Tagged
+          # @rbs (#{raw_hash} _hash) -> ACP::Types::Blend::Tagged
           def self.from_h(_hash)
             new
           end
@@ -84,9 +79,9 @@ describe TypeGenerator::Emit do
   end
 
   describe '.source' do
-    it 'indents each section inside the opening, separated by blank lines, below the header' do
-      assert_equal "# header\n\nmodule M\n  a\n  b\n\n  c\nend\n",
-                   emit.source('module M', [%w[a b], %w[c]], "# header\n")
+    it 'indents each section inside the opening, separated by blank lines, below the magic comment' do
+      assert_equal "# frozen_string_literal: true\n\nmodule M\n  a\n  b\n\n  c\nend\n",
+                   emit.source('module M', [%w[a b], %w[c]])
     end
   end
 
@@ -163,8 +158,7 @@ describe TypeGenerator::Emit do
     it 'ignores the hash and calls a bare new when there are no fields' do
       assert_equal(
         [
-          "# @rbs _hash: #{raw_hash}",
-          '# @rbs return: ACP::Types::Empty',
+          "# @rbs (#{raw_hash} _hash) -> ACP::Types::Empty",
           'def self.from_h(_hash)',
           '  new',
           'end'
@@ -228,6 +222,18 @@ describe TypeGenerator::Emit do
       end
 
       assert_equal ["  new(#{fitting}: hash['j'])", '  new('], calls
+    end
+  end
+
+  describe '.from_h_signature' do
+    it 'types an ignored hash with the whole-method form, as rbs-inline ignores a tag on an underscored parameter' do
+      assert_equal ["# @rbs (#{raw_hash} _hash) -> ACP::Types::Empty", 'def self.from_h(_hash)'],
+                   emit.from_h_signature('ACP::Types::Empty', [])
+    end
+
+    it 'tags the hash and the return type when there are fields' do
+      assert_equal ["# @rbs hash: #{raw_hash}", '# @rbs return: ACP::Types::Note', 'def self.from_h(hash)'],
+                   emit.from_h_signature('ACP::Types::Note', [field('text')])
     end
   end
 

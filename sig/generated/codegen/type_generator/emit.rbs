@@ -1,18 +1,16 @@
 # Generated from codegen/type_generator/emit.rb with RBS::Inline
 
 module TypeGenerator::Emit
-  # @rbs defs: TypeGenerator::Schema
   # @rbs const: String
   # @rbs fields: Array[TypeGenerator::Field]
   # @rbs tag: [String, String]?
   # @rbs return: TypeGenerator::file
-  def class_file: (TypeGenerator::Schema defs, String const, Array[TypeGenerator::Field] fields, ?tag: [ String, String ]?) -> TypeGenerator::file
+  def class_file: (String const, Array[TypeGenerator::Field] fields, ?tag: [ String, String ]?) -> TypeGenerator::file
 
   # @rbs opening: String
   # @rbs sections: Array[Array[String]]
-  # @rbs header: String
   # @rbs return: String
-  def source: (String opening, Array[Array[String]] sections, String header) -> String
+  def source: (String opening, Array[Array[String]] sections) -> String
 
   # @rbs lines: Array[String]
   # @rbs depth: Integer
@@ -38,6 +36,11 @@ module TypeGenerator::Emit
   # @rbs fields: Array[TypeGenerator::Field]
   # @rbs return: Array[String]
   def from_h_method: (String const, Array[TypeGenerator::Field] fields) -> Array[String]
+
+  # @rbs const: String
+  # @rbs fields: Array[TypeGenerator::Field]
+  # @rbs return: Array[String]
+  def from_h_signature: (String const, Array[TypeGenerator::Field] fields) -> Array[String]
 
   # @rbs args: Array[[String, TypeGenerator::expression?]]
   # @rbs column: Integer

@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-# Hand-authored support for the generated types: the generator neither emits
-# nor deletes this file (see TypeGenerator::SUPPORT_FILES).
-
 module ACP::Types::Check
   # @rbs hash: Hash[String, untyped]
   # @rbs key: String
@@ -79,7 +76,7 @@ module ACP::Types::Check
   # @rbs classes: Array[untyped]
   # @rbs allow_nil: bool
   # @rbs allow_unset: bool
-  # @rbs ?&items: (untyped, Array[String | Integer]) -> void
+  # @rbs &items: ? (untyped, Array[String | Integer]) -> void
   # @rbs return: untyped
   def self.one_of(value, path, classes, allow_nil: false, allow_unset: false, &items)
     return value if skipped?(value, allow_nil, allow_unset)
@@ -120,7 +117,7 @@ module ACP::Types::Check
     return value if skipped?(value, allow_nil, allow_unset)
     raise ACP::Types::ParseError.new(segments(path), "expected array, got #{describe(value)}") unless value.is_a?(Array)
 
-    value.each_with_index.map { |item, index| yield(item, [*segments(path), index]) }
+    value.map.with_index { |item, index| yield(item, [*segments(path), index]) }
   end
 
   # @rbs value: untyped

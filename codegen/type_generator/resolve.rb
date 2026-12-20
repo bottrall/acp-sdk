@@ -37,7 +37,7 @@ module TypeGenerator::Resolve
     when :object then object_files(defs, name)
     when :union then TypeGenerator::Unions.union_files(defs, defs.const(name), definition)
     when :array_union then [TypeGenerator::Unions.array_union_file(defs, defs.const(name), definition)]
-    when :enum then [TypeGenerator::Unions.enum_file(defs, defs.const(name), definition)]
+    when :enum then [TypeGenerator::Unions.enum_file(defs.const(name), definition)]
     else []
     end
   end
@@ -266,7 +266,7 @@ module TypeGenerator::Resolve
   # @rbs return: Array[TypeGenerator::file]
   def object_files(defs, name)
     definition = defs.fetch(name)
-    class_file = TypeGenerator::Emit.class_file(defs, defs.const(name), object_fields(defs, name))
+    class_file = TypeGenerator::Emit.class_file(defs.const(name), object_fields(defs, name))
     return [class_file] unless variants(definition)
 
     [class_file, *TypeGenerator::Unions.union_files(defs, flattened_union(defs, name), definition)]
