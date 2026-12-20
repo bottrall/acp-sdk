@@ -152,7 +152,7 @@ module TypeGenerator::Resolve
       (TypeGenerator::RUBY_CLASSES[type] if others.empty?) ||
         raise("Unsupported union shape in #{name}: #{schema} is neither a primitive nor an array")
     end
-    arrays = present.select { |schema| Array(schema['type']).include?('array') }.map { |schema| resolve(defs, schema) }
+    arrays = present.filter_map { |schema| resolve(defs, schema) if Array(schema['type']).include?('array') }
     raise "Unsupported union shape in #{name}: several array options" if arrays.size > 1
     raise "Unsupported union shape in #{name}: array items need conversion" if arrays.any?(&:from)
 
