@@ -31,7 +31,7 @@ class ACP::ClientConnection::Streams
   # @rbs session_id: String
   # @rbs method: String
   # @rbs params: Hash[String, untyped]
-  # @rbs &block: (ACP::Types::SessionUpdate::t) -> void
+  # @rbs &: (ACP::Types::SessionUpdate::t) -> void
   # @rbs return: (Hash[String, untyped] | ACP::RequestError)
   def stream(session_id, method, params, &)
     queue = Thread::Queue.new

@@ -102,14 +102,14 @@ class ACP::ClientConnection
   end
 
   # @rbs request: ACP::Types::PromptRequest
-  # @rbs &block: (ACP::Types::SessionUpdate::t) -> void
+  # @rbs &: (ACP::Types::SessionUpdate::t) -> void
   # @rbs return: ACP::Types::PromptResponse | ACP::RequestError
   def prompt_session(request, &)
     parse(ACP::Types::PromptResponse, @streams.stream(request.session_id, 'session/prompt', request.to_h, &))
   end
 
   # @rbs request: ACP::Types::LoadSessionRequest
-  # @rbs &block: (ACP::Types::SessionUpdate::t) -> void
+  # @rbs &: (ACP::Types::SessionUpdate::t) -> void
   # @rbs return: ACP::Types::LoadSessionResponse | ACP::RequestError
   def load_session(request, &)
     parse(ACP::Types::LoadSessionResponse, @streams.stream(request.session_id, 'session/load', request.to_h, &))

@@ -8,7 +8,7 @@ group :development, :test do
   gem 'minitest', '~> 6.0'
   gem 'rake', '~> 13.0'
 
-  gem 'rubocop-bottrall', '~> 0.1', require: false
+  gem 'rubocop-bottrall', '~> 0.4', require: false
 
   gem 'rbs', '~> 4.2', require: false
   gem 'rbs-inline', '~> 0.14', require: false

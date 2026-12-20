@@ -199,7 +199,7 @@ class ACP::Transport::Stdio
   end
 
   # @rbs label: String
-  # @rbs &block: () -> void
+  # @rbs &: () -> void
   # @rbs return: void
   def quietly(label)
     yield

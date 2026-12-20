@@ -115,7 +115,7 @@ class ACP::Transport::Stdio
   def cancel_request: (untyped params) -> void
 
   # @rbs label: String
-  # @rbs &block: () -> void
+  # @rbs &: () -> void
   # @rbs return: void
   def quietly: (String label) { () -> void } -> void
 

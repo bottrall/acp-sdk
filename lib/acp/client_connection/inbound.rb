@@ -147,7 +147,7 @@ class ACP::ClientConnection::Inbound
 
   # @rbs type: ACP::Transport::_Parser
   # @rbs params: untyped
-  # @rbs &block: (untyped) -> untyped
+  # @rbs &: (untyped) -> untyped
   # @rbs return: untyped
   def parsed(type, params)
     request = ACP::Types.parse(type, params)
