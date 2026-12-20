@@ -1,7 +1,7 @@
 # Generated from lib/acp/types/set_session_config_option_request/value.rb with RBS::Inline
 
 module ACP::Types::SetSessionConfigOptionRequest::Value
-  type t = ACP::Types::SetSessionConfigOptionRequest::Value::Boolean | ACP::Types::SetSessionConfigOptionRequest::Value::ValueId | Hash[String, untyped]
+  type t = ACP::Types::SetSessionConfigOptionRequest::Value::Boolean | Hash[String, untyped]
 
   # @rbs hash: Hash[String, untyped]
   # @rbs return: t
