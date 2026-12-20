@@ -13,10 +13,12 @@ GEMSPEC = 'acp-sdk.gemspec'
 CODEGEN_SIGNATURES = %r{\Asig/[^/]+/codegen/}
 
 requested_tests = ENV.delete('TEST')&.split(',')
+whole_suite = requested_tests.nil? && !ENV.key?('TESTOPTS')
 
 Rake::TestTask.new(:test) do |t|
   t.libs << 'test' << 'lib'
   t.test_files = FileList[*(requested_tests || 'test/**/*_test.rb')]
+  t.ruby_opts << '-rsupport/coverage' if whole_suite
   t.warning = false
 end
 

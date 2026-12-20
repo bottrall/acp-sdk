@@ -2,7 +2,6 @@
 
 require 'test_helper'
 require 'acp/types/unstable'
-require 'open3'
 
 describe ACP::Protocol do
   describe '.advertised?' do
@@ -34,13 +33,8 @@ describe ACP::Protocol do
   end
 
   describe '.mcp_acp_advertised?' do
-    it 'is false when the unstable types are not loaded' do
-      out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
-        require 'acp/sdk'
-        print ACP::Protocol.mcp_acp_advertised?('mcpCapabilities' => { 'acp' => true })
-      RUBY
-
-      assert_equal 'false', out
+    it 'is false when the unstable types are not enabled' do
+      refute ACP::Protocol.mcp_acp_advertised?({ 'mcpCapabilities' => { 'acp' => true } }, unstable: false)
     end
 
     it 'reads acp off typed unstable capabilities' do
@@ -70,11 +64,14 @@ describe ACP::Protocol do
     end
 
     it 're-parses a raw capabilities hash' do
-      assert ACP::Protocol.mcp_acp_advertised?('mcpCapabilities' => { 'acp' => true })
+      assert ACP::Protocol.mcp_acp_advertised?({ 'mcpCapabilities' => { 'acp' => true } })
     end
 
     it 'ignores a malformed unrelated capability beside the raw mcpCapabilities' do
-      assert ACP::Protocol.mcp_acp_advertised?('mcpCapabilities' => { 'acp' => true }, 'positionEncoding' => 'utf-7')
+      assert ACP::Protocol.mcp_acp_advertised?(
+        { 'mcpCapabilities' => { 'acp' => true },
+          'positionEncoding' => 'utf-7' }
+      )
     end
 
     it 'is false when the raw capabilities hash carries no mcpCapabilities' do
@@ -82,19 +79,19 @@ describe ACP::Protocol do
     end
 
     it 'is false when the raw mcpCapabilities leaves acp out' do
-      refute ACP::Protocol.mcp_acp_advertised?('mcpCapabilities' => {})
+      refute ACP::Protocol.mcp_acp_advertised?({ 'mcpCapabilities' => {} })
     end
 
     it 'is false when the raw mcpCapabilities sets acp to false' do
-      refute ACP::Protocol.mcp_acp_advertised?('mcpCapabilities' => { 'acp' => false })
+      refute ACP::Protocol.mcp_acp_advertised?({ 'mcpCapabilities' => { 'acp' => false } })
     end
 
     it 'is false when the raw mcpCapabilities is not an object' do
-      refute ACP::Protocol.mcp_acp_advertised?('mcpCapabilities' => 'nope')
+      refute ACP::Protocol.mcp_acp_advertised?({ 'mcpCapabilities' => 'nope' })
     end
 
     it 'is false when the raw mcpCapabilities is malformed' do
-      refute ACP::Protocol.mcp_acp_advertised?('mcpCapabilities' => { 'acp' => 'yes' })
+      refute ACP::Protocol.mcp_acp_advertised?({ 'mcpCapabilities' => { 'acp' => 'yes' } })
     end
 
     it 'is false when the raw capabilities are not a hash' do
@@ -103,13 +100,8 @@ describe ACP::Protocol do
   end
 
   describe '.auth_status_advertised?' do
-    it 'is false when the unstable types are not loaded' do
-      out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
-        require 'acp/sdk'
-        print ACP::Protocol.auth_status_advertised?('auth' => { 'status' => {} })
-      RUBY
-
-      assert_equal 'false', out
+    it 'is false when the unstable types are not enabled' do
+      refute ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => {} } }, unstable: false)
     end
 
     it 'is false when the raw capabilities carry no auth capabilities' do
@@ -117,44 +109,42 @@ describe ACP::Protocol do
     end
 
     it 'is false when the raw auth capabilities are malformed' do
-      refute ACP::Protocol.auth_status_advertised?('auth' => 'nope')
+      refute ACP::Protocol.auth_status_advertised?({ 'auth' => 'nope' })
     end
 
     it 'is false when the raw auth status is malformed' do
-      refute ACP::Protocol.auth_status_advertised?('auth' => { 'status' => true })
+      refute ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => true } })
     end
 
     it 'is false when the raw auth capabilities leave status out' do
-      refute ACP::Protocol.auth_status_advertised?('auth' => { 'logout' => {} })
+      refute ACP::Protocol.auth_status_advertised?({ 'auth' => { 'logout' => {} } })
     end
 
     it 'is true when the raw auth capabilities carry status' do
-      assert ACP::Protocol.auth_status_advertised?('auth' => { 'status' => {} })
+      assert ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => {} } })
     end
 
     it 'ignores a malformed unrelated capability beside the raw auth capabilities' do
-      assert ACP::Protocol.auth_status_advertised?('auth' => { 'status' => {} }, 'positionEncoding' => 'utf-7')
+      assert ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => {} }, 'positionEncoding' => 'utf-7' })
     end
   end
 
   describe '.unstable_client_capabilities' do
-    it 'is nil when the unstable types are not loaded' do
-      out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
-        require 'acp/sdk'
-        print ACP::Protocol.unstable_client_capabilities('session' => { 'cursors' => {} }).inspect
-      RUBY
-
-      assert_equal 'nil', out
+    it 'is nil when the unstable types are not enabled' do
+      assert_nil ACP::Protocol.unstable_client_capabilities({ 'session' => { 'cursors' => {} } }, unstable: false)
     end
 
     it 're-parses the raw session capabilities with the unstable type' do
-      capabilities = ACP::Protocol.unstable_client_capabilities('session' => { 'cursors' => {} })
+      capabilities = ACP::Protocol.unstable_client_capabilities({ 'session' => { 'cursors' => {} } })
 
       assert_equal({ 'cursors' => {} }, capabilities.session.to_h)
     end
 
     it 'ignores a malformed unrelated capability beside the raw session capabilities' do
-      capabilities = ACP::Protocol.unstable_client_capabilities('session' => { 'cursors' => {} }, 'elicitation' => 'no')
+      capabilities = ACP::Protocol.unstable_client_capabilities(
+        { 'session' => { 'cursors' => {} },
+          'elicitation' => 'no' }
+      )
 
       assert_equal({ 'session' => { 'cursors' => {} } }, capabilities.to_h)
     end
@@ -164,7 +154,7 @@ describe ACP::Protocol do
     end
 
     it 'is nil when the raw session capabilities are malformed' do
-      assert_nil ACP::Protocol.unstable_client_capabilities('session' => { 'promptSuggestions' => 'yes' })
+      assert_nil ACP::Protocol.unstable_client_capabilities({ 'session' => { 'promptSuggestions' => 'yes' } })
     end
   end
 end
