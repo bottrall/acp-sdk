@@ -50,7 +50,7 @@ end
 
 describe ACP::AgentConnection::Client do
   def before_initialize(peer)
-    ACP::AgentConnection::Client.new(peer:)
+    ACP::AgentConnection::Client.new(peer:, quota_advertised: false)
   end
 
   def advertising(peer, unstable: nil, **capabilities)
@@ -119,7 +119,7 @@ describe ACP::AgentConnection::Client do
       )
     end
     prompt_suggestions = ACP::Types::Unstable::PromptSuggestionsCapabilities.new
-    every_unstable = unstable.call(prompt_suggestions:, cursors: {})
+    every_unstable = unstable.call(prompt_suggestions:, cursors: {}, token_usage: {})
     {
       'session.notices' => [
         { session: ACP::Types::ClientSessionCapabilities.new(notices: {}) },
@@ -157,13 +157,18 @@ describe ACP::AgentConnection::Client do
       ],
       'session.promptSuggestions' => [
         { unstable: unstable.call(prompt_suggestions:) },
-        { session: stable_session, plan:, subagents:, unstable: unstable.call(cursors: {}) },
+        { session: stable_session, plan:, subagents:, unstable: unstable.call(cursors: {}, token_usage: {}) },
         [{ 'sessionUpdate' => 'prompt_suggestions_update', 'suggestions' => [] }]
       ],
       'session.cursors' => [
         { unstable: unstable.call(cursors: {}) },
-        { session: stable_session, plan:, subagents:, unstable: unstable.call(prompt_suggestions:) },
+        { session: stable_session, plan:, subagents:, unstable: unstable.call(prompt_suggestions:, token_usage: {}) },
         [{ 'sessionUpdate' => 'cursor_update', 'cursorId' => 'c' }]
+      ],
+      'session.tokenUsage' => [
+        { unstable: unstable.call(token_usage: {}) },
+        { session: stable_session, plan:, subagents:, unstable: unstable.call(prompt_suggestions:, cursors: {}) },
+        [{ 'sessionUpdate' => 'token_usage', 'usage' => { 'totalTokens' => 10 } }]
       ],
       'subagents' => [
         { subagents: },
@@ -522,7 +527,11 @@ describe ACP::AgentConnection::Client do
 
     it 'requests mcp/message when the agent advertised mcpCapabilities.acp' do
       peer = AgentConnectionClientPeer.new({ 'result' => {} })
-      response = ACP::AgentConnection::Client.new(peer:, mcp_advertised: true).mcp_message(payload)
+      response = ACP::AgentConnection::Client.new(
+        peer:,
+        mcp_advertised: true,
+        quota_advertised: false
+      ).mcp_message(payload)
 
       parsed = ACP::Types::Unstable::MessageMcpResponse.from_h({ 'result' => {} })
 
@@ -540,15 +549,43 @@ describe ACP::AgentConnection::Client do
 
     it 'notifies auth/status_update when the agent advertised auth.status' do
       peer = AgentConnectionClientPeer.new
-      ACP::AgentConnection::Client.new(peer:, auth_status_advertised: true).auth_status_update(payload)
+      ACP::AgentConnection::Client.new(
+        peer:,
+        auth_status_advertised: true,
+        quota_advertised: false
+      ).auth_status_update(payload)
 
       assert_equal [['auth/status_update', payload.to_h]], peer.notifications
     end
 
     it 'returns nil after notifying' do
-      client = ACP::AgentConnection::Client.new(peer: AgentConnectionClientPeer.new, auth_status_advertised: true)
+      client = ACP::AgentConnection::Client.new(
+        peer: AgentConnectionClientPeer.new, auth_status_advertised: true, quota_advertised: false
+      )
 
       assert_nil client.auth_status_update(payload)
+    end
+  end
+
+  describe '#quota_status_update' do
+    it 'refuses without notifying unless the agent advertised quota' do
+      peer = AgentConnectionClientPeer.new
+      error = before_initialize(peer).quota_status_update(payload)
+
+      assert_equal [ACP::RequestError.unadvertised_agent('quota').to_h, []], [error.to_h, peer.notifications]
+    end
+
+    it 'notifies quota/status_update when the agent advertised quota' do
+      peer = AgentConnectionClientPeer.new
+      ACP::AgentConnection::Client.new(peer:, quota_advertised: true).quota_status_update(payload)
+
+      assert_equal [['quota/status_update', payload.to_h]], peer.notifications
+    end
+
+    it 'returns nil after notifying' do
+      client = ACP::AgentConnection::Client.new(peer: AgentConnectionClientPeer.new, quota_advertised: true)
+
+      assert_nil client.quota_status_update(payload)
     end
   end
 

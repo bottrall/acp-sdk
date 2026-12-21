@@ -99,33 +99,21 @@ describe ACP::Protocol do
     end
   end
 
-  describe '.auth_status_advertised?' do
+  describe '.quota_advertised?' do
     it 'is false when the unstable types are not enabled' do
-      refute ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => {} } }, unstable: false)
+      refute ACP::Protocol.quota_advertised?({}, unstable: false)
     end
 
-    it 'is false when the raw capabilities carry no auth capabilities' do
-      refute ACP::Protocol.auth_status_advertised?({})
+    it 'is false when the agent sent no quota capabilities' do
+      refute ACP::Protocol.quota_advertised?(nil)
     end
 
-    it 'is false when the raw auth capabilities are malformed' do
-      refute ACP::Protocol.auth_status_advertised?({ 'auth' => 'nope' })
+    it 'is false when the quota capabilities are malformed' do
+      refute ACP::Protocol.quota_advertised?(true)
     end
 
-    it 'is false when the raw auth status is malformed' do
-      refute ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => true } })
-    end
-
-    it 'is false when the raw auth capabilities leave status out' do
-      refute ACP::Protocol.auth_status_advertised?({ 'auth' => { 'logout' => {} } })
-    end
-
-    it 'is true when the raw auth capabilities carry status' do
-      assert ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => {} } })
-    end
-
-    it 'ignores a malformed unrelated capability beside the raw auth capabilities' do
-      assert ACP::Protocol.auth_status_advertised?({ 'auth' => { 'status' => {} }, 'positionEncoding' => 'utf-7' })
+    it 'is true when the agent sent quota capabilities' do
+      assert ACP::Protocol.quota_advertised?({})
     end
   end
 

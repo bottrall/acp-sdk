@@ -20,7 +20,7 @@ class ACP::Types::Unstable::ForkSessionRequest
   attr_reader :system_prompt #: ACP::Types::SystemPrompt?
 
   # @dynamic config_options
-  attr_reader :config_options #: Array[ACP::Types::Unstable::InitialSessionConfigOption]?
+  attr_reader :config_options #: Array[ACP::Types::InitialSessionConfigOption]?
 
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
@@ -31,7 +31,7 @@ class ACP::Types::Unstable::ForkSessionRequest
   # @rbs additional_directories: Array[String]?
   # @rbs mcp_servers: Array[ACP::Types::Unstable::McpServer::t]?
   # @rbs system_prompt: ACP::Types::SystemPrompt?
-  # @rbs config_options: Array[ACP::Types::Unstable::InitialSessionConfigOption]?
+  # @rbs config_options: Array[ACP::Types::InitialSessionConfigOption]?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
   def initialize(
@@ -69,7 +69,7 @@ class ACP::Types::Unstable::ForkSessionRequest
       ACP::Types::Check.object(item, path, ACP::Types::Unstable::McpServer)
     end
     config_options = ACP::Types::Check.array(hash['configOptions'], 'configOptions', allow_nil: true) do |item, path|
-      ACP::Types::Check.object(item, path, ACP::Types::Unstable::InitialSessionConfigOption)
+      ACP::Types::Check.object(item, path, ACP::Types::InitialSessionConfigOption)
     end
     new(
       session_id: ACP::Types::Check.string(ACP::Types::Check.key(hash, 'sessionId'), 'sessionId'),

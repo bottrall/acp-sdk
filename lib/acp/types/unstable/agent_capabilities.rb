@@ -14,10 +14,13 @@ class ACP::Types::Unstable::AgentCapabilities
   attr_reader :session_capabilities #: ACP::Types::Unstable::SessionCapabilities?
 
   # @dynamic auth
-  attr_reader :auth #: ACP::Types::Unstable::AgentAuthCapabilities?
+  attr_reader :auth #: ACP::Types::AgentAuthCapabilities?
 
   # @dynamic providers
   attr_reader :providers #: ACP::Types::Unstable::ProvidersCapabilities?
+
+  # @dynamic quota
+  attr_reader :quota #: ACP::Types::Unstable::QuotaCapabilities?
 
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
@@ -26,8 +29,9 @@ class ACP::Types::Unstable::AgentCapabilities
   # @rbs prompt_capabilities: ACP::Types::PromptCapabilities?
   # @rbs mcp_capabilities: ACP::Types::Unstable::McpCapabilities?
   # @rbs session_capabilities: ACP::Types::Unstable::SessionCapabilities?
-  # @rbs auth: ACP::Types::Unstable::AgentAuthCapabilities?
+  # @rbs auth: ACP::Types::AgentAuthCapabilities?
   # @rbs providers: ACP::Types::Unstable::ProvidersCapabilities?
+  # @rbs quota: ACP::Types::Unstable::QuotaCapabilities?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
   def initialize(
@@ -37,6 +41,7 @@ class ACP::Types::Unstable::AgentCapabilities
     session_capabilities: nil,
     auth: nil,
     providers: nil,
+    quota: nil,
     meta: nil
   )
     @load_session = load_session
@@ -45,6 +50,7 @@ class ACP::Types::Unstable::AgentCapabilities
     @session_capabilities = session_capabilities
     @auth = auth
     @providers = providers
+    @quota = quota
     @meta = meta
     freeze
   end
@@ -72,18 +78,14 @@ class ACP::Types::Unstable::AgentCapabilities
         ACP::Types::Unstable::SessionCapabilities,
         allow_nil: true
       ),
-      auth: ACP::Types::Check.object(
-        hash['auth'],
-        'auth',
-        ACP::Types::Unstable::AgentAuthCapabilities,
-        allow_nil: true
-      ),
+      auth: ACP::Types::Check.object(hash['auth'], 'auth', ACP::Types::AgentAuthCapabilities, allow_nil: true),
       providers: ACP::Types::Check.object(
         hash['providers'],
         'providers',
         ACP::Types::Unstable::ProvidersCapabilities,
         allow_nil: true
       ),
+      quota: ACP::Types::Check.object(hash['quota'], 'quota', ACP::Types::Unstable::QuotaCapabilities, allow_nil: true),
       meta: hash['_meta']
     )
   end
@@ -97,6 +99,7 @@ class ACP::Types::Unstable::AgentCapabilities
       'sessionCapabilities' => session_capabilities&.to_h,
       'auth' => auth&.to_h,
       'providers' => providers&.to_h,
+      'quota' => quota&.to_h,
       '_meta' => meta
     }.compact
   end

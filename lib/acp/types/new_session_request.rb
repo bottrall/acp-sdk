@@ -13,6 +13,9 @@ class ACP::Types::NewSessionRequest
   # @dynamic system_prompt
   attr_reader :system_prompt #: ACP::Types::SystemPrompt?
 
+  # @dynamic config_options
+  attr_reader :config_options #: Array[ACP::Types::InitialSessionConfigOption]?
+
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
 
@@ -20,13 +23,15 @@ class ACP::Types::NewSessionRequest
   # @rbs additional_directories: Array[String]?
   # @rbs mcp_servers: Array[ACP::Types::McpServer::t]
   # @rbs system_prompt: ACP::Types::SystemPrompt?
+  # @rbs config_options: Array[ACP::Types::InitialSessionConfigOption]?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize(cwd:, mcp_servers:, additional_directories: nil, system_prompt: nil, meta: nil)
+  def initialize(cwd:, mcp_servers:, additional_directories: nil, system_prompt: nil, config_options: nil, meta: nil)
     @cwd = cwd
     @additional_directories = additional_directories
     @mcp_servers = mcp_servers
     @system_prompt = system_prompt
+    @config_options = config_options
     @meta = meta
     freeze
   end
@@ -48,6 +53,9 @@ class ACP::Types::NewSessionRequest
     ) do |item, path|
       ACP::Types::Check.object(item, path, ACP::Types::McpServer)
     end || []
+    config_options = ACP::Types::Check.array(hash['configOptions'], 'configOptions', allow_nil: true) do |item, path|
+      ACP::Types::Check.object(item, path, ACP::Types::InitialSessionConfigOption)
+    end
     new(
       cwd: ACP::Types::Check.string(ACP::Types::Check.key(hash, 'cwd'), 'cwd'),
       additional_directories:,
@@ -58,6 +66,7 @@ class ACP::Types::NewSessionRequest
         ACP::Types::SystemPrompt,
         allow_nil: true
       ),
+      config_options:,
       meta: hash['_meta']
     )
   end
@@ -69,6 +78,7 @@ class ACP::Types::NewSessionRequest
       'mcpServers' => mcp_servers.map(&:to_h),
       'additionalDirectories' => additional_directories,
       'systemPrompt' => system_prompt&.to_h,
+      'configOptions' => config_options&.map(&:to_h),
       '_meta' => meta
     }.compact
   end

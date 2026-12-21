@@ -23,10 +23,10 @@ class ACP::Types::Unstable::SessionCapabilities
   attr_reader status: ACP::Types::Unstable::SessionStatusCapabilities?
 
   # @dynamic options
-  attr_reader options: ACP::Types::Unstable::SessionOptionsCapabilities?
+  attr_reader options: ACP::Types::SessionOptionsCapabilities?
 
   # @dynamic title
-  attr_reader title: ACP::Types::Unstable::SessionTitleCapabilities?
+  attr_reader title: ACP::Types::SessionTitleCapabilities?
 
   # @dynamic resume
   attr_reader resume: ACP::Types::SessionResumeCapabilities?
@@ -44,13 +44,13 @@ class ACP::Types::Unstable::SessionCapabilities
   # @rbs fork: ACP::Types::Unstable::SessionForkCapabilities?
   # @rbs archive: ACP::Types::Unstable::SessionArchiveCapabilities?
   # @rbs status: ACP::Types::Unstable::SessionStatusCapabilities?
-  # @rbs options: ACP::Types::Unstable::SessionOptionsCapabilities?
-  # @rbs title: ACP::Types::Unstable::SessionTitleCapabilities?
+  # @rbs options: ACP::Types::SessionOptionsCapabilities?
+  # @rbs title: ACP::Types::SessionTitleCapabilities?
   # @rbs resume: ACP::Types::SessionResumeCapabilities?
   # @rbs close: ACP::Types::SessionCloseCapabilities?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize: (?list: ACP::Types::SessionListCapabilities?, ?delete: ACP::Types::SessionDeleteCapabilities?, ?additional_directories: ACP::Types::SessionAdditionalDirectoriesCapabilities?, ?system_prompt: ACP::Types::SessionSystemPromptCapabilities?, ?fork: ACP::Types::Unstable::SessionForkCapabilities?, ?archive: ACP::Types::Unstable::SessionArchiveCapabilities?, ?status: ACP::Types::Unstable::SessionStatusCapabilities?, ?options: ACP::Types::Unstable::SessionOptionsCapabilities?, ?title: ACP::Types::Unstable::SessionTitleCapabilities?, ?resume: ACP::Types::SessionResumeCapabilities?, ?close: ACP::Types::SessionCloseCapabilities?, ?meta: Hash[String, untyped]?) -> void
+  def initialize: (?list: ACP::Types::SessionListCapabilities?, ?delete: ACP::Types::SessionDeleteCapabilities?, ?additional_directories: ACP::Types::SessionAdditionalDirectoriesCapabilities?, ?system_prompt: ACP::Types::SessionSystemPromptCapabilities?, ?fork: ACP::Types::Unstable::SessionForkCapabilities?, ?archive: ACP::Types::Unstable::SessionArchiveCapabilities?, ?status: ACP::Types::Unstable::SessionStatusCapabilities?, ?options: ACP::Types::SessionOptionsCapabilities?, ?title: ACP::Types::SessionTitleCapabilities?, ?resume: ACP::Types::SessionResumeCapabilities?, ?close: ACP::Types::SessionCloseCapabilities?, ?meta: Hash[String, untyped]?) -> void
 
   # @rbs hash: Hash[String, untyped]
   # @rbs return: ACP::Types::Unstable::SessionCapabilities

@@ -14,10 +14,13 @@ class ACP::Types::Unstable::AgentCapabilities
   attr_reader session_capabilities: ACP::Types::Unstable::SessionCapabilities?
 
   # @dynamic auth
-  attr_reader auth: ACP::Types::Unstable::AgentAuthCapabilities?
+  attr_reader auth: ACP::Types::AgentAuthCapabilities?
 
   # @dynamic providers
   attr_reader providers: ACP::Types::Unstable::ProvidersCapabilities?
+
+  # @dynamic quota
+  attr_reader quota: ACP::Types::Unstable::QuotaCapabilities?
 
   # @dynamic meta
   attr_reader meta: Hash[String, untyped]?
@@ -26,11 +29,12 @@ class ACP::Types::Unstable::AgentCapabilities
   # @rbs prompt_capabilities: ACP::Types::PromptCapabilities?
   # @rbs mcp_capabilities: ACP::Types::Unstable::McpCapabilities?
   # @rbs session_capabilities: ACP::Types::Unstable::SessionCapabilities?
-  # @rbs auth: ACP::Types::Unstable::AgentAuthCapabilities?
+  # @rbs auth: ACP::Types::AgentAuthCapabilities?
   # @rbs providers: ACP::Types::Unstable::ProvidersCapabilities?
+  # @rbs quota: ACP::Types::Unstable::QuotaCapabilities?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize: (?load_session: bool?, ?prompt_capabilities: ACP::Types::PromptCapabilities?, ?mcp_capabilities: ACP::Types::Unstable::McpCapabilities?, ?session_capabilities: ACP::Types::Unstable::SessionCapabilities?, ?auth: ACP::Types::Unstable::AgentAuthCapabilities?, ?providers: ACP::Types::Unstable::ProvidersCapabilities?, ?meta: Hash[String, untyped]?) -> void
+  def initialize: (?load_session: bool?, ?prompt_capabilities: ACP::Types::PromptCapabilities?, ?mcp_capabilities: ACP::Types::Unstable::McpCapabilities?, ?session_capabilities: ACP::Types::Unstable::SessionCapabilities?, ?auth: ACP::Types::AgentAuthCapabilities?, ?providers: ACP::Types::Unstable::ProvidersCapabilities?, ?quota: ACP::Types::Unstable::QuotaCapabilities?, ?meta: Hash[String, untyped]?) -> void
 
   # @rbs hash: Hash[String, untyped]
   # @rbs return: ACP::Types::Unstable::AgentCapabilities

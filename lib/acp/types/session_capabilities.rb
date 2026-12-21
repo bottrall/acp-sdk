@@ -13,6 +13,12 @@ class ACP::Types::SessionCapabilities
   # @dynamic system_prompt
   attr_reader :system_prompt #: ACP::Types::SessionSystemPromptCapabilities?
 
+  # @dynamic options
+  attr_reader :options #: ACP::Types::SessionOptionsCapabilities?
+
+  # @dynamic title
+  attr_reader :title #: ACP::Types::SessionTitleCapabilities?
+
   # @dynamic resume
   attr_reader :resume #: ACP::Types::SessionResumeCapabilities?
 
@@ -26,6 +32,8 @@ class ACP::Types::SessionCapabilities
   # @rbs delete: ACP::Types::SessionDeleteCapabilities?
   # @rbs additional_directories: ACP::Types::SessionAdditionalDirectoriesCapabilities?
   # @rbs system_prompt: ACP::Types::SessionSystemPromptCapabilities?
+  # @rbs options: ACP::Types::SessionOptionsCapabilities?
+  # @rbs title: ACP::Types::SessionTitleCapabilities?
   # @rbs resume: ACP::Types::SessionResumeCapabilities?
   # @rbs close: ACP::Types::SessionCloseCapabilities?
   # @rbs meta: Hash[String, untyped]?
@@ -35,6 +43,8 @@ class ACP::Types::SessionCapabilities
     delete: nil,
     additional_directories: nil,
     system_prompt: nil,
+    options: nil,
+    title: nil,
     resume: nil,
     close: nil,
     meta: nil
@@ -43,6 +53,8 @@ class ACP::Types::SessionCapabilities
     @delete = delete
     @additional_directories = additional_directories
     @system_prompt = system_prompt
+    @options = options
+    @title = title
     @resume = resume
     @close = close
     @meta = meta
@@ -72,6 +84,13 @@ class ACP::Types::SessionCapabilities
         ACP::Types::SessionSystemPromptCapabilities,
         allow_nil: true
       ),
+      options: ACP::Types::Check.object(
+        hash['options'],
+        'options',
+        ACP::Types::SessionOptionsCapabilities,
+        allow_nil: true
+      ),
+      title: ACP::Types::Check.object(hash['title'], 'title', ACP::Types::SessionTitleCapabilities, allow_nil: true),
       resume: ACP::Types::Check.object(
         hash['resume'],
         'resume',
@@ -90,6 +109,8 @@ class ACP::Types::SessionCapabilities
       'delete' => delete&.to_h,
       'additionalDirectories' => additional_directories&.to_h,
       'systemPrompt' => system_prompt&.to_h,
+      'options' => options&.to_h,
+      'title' => title&.to_h,
       'resume' => resume&.to_h,
       'close' => close&.to_h,
       '_meta' => meta

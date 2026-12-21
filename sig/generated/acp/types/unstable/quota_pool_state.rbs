@@ -1,0 +1,9 @@
+# Generated from lib/acp/types/unstable/quota_pool_state.rb with RBS::Inline
+
+module ACP::Types::Unstable::QuotaPoolState
+  AVAILABLE: ::String
+
+  EXHAUSTED: ::String
+
+  UNAVAILABLE: ::String
+end

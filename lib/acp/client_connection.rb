@@ -4,7 +4,8 @@ class ACP::ClientConnection
   # @rbs @transport: ACP::Transport::Stdio
   # @rbs @streams: ACP::ClientConnection::Streams
   # @rbs @inbound: ACP::ClientConnection::Inbound
-  # @rbs @auth_status_updates: ACP::ClientConnection::AuthStatusUpdates
+  # @rbs @auth_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::AuthStatusUpdateNotification]
+  # @rbs @quota_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::Unstable::QuotaStatusUpdateNotification]
 
   IGNORE = ->(_notification) {} #: ^(ACP::Types::SessionNotification) -> void
 
@@ -16,7 +17,8 @@ class ACP::ClientConnection
   # @rbs elicitation: ACP::ClientConnection::_Elicitation?
   # @rbs mcp_message: (^(ACP::Types::Unstable::MessageMcpRequest) ->
   #   (ACP::Types::Unstable::MessageMcpResponse::t | ACP::RequestError))?
-  # @rbs auth_status_update: (^(ACP::Types::Unstable::AuthStatusUpdateNotification) -> void)?
+  # @rbs auth_status_update: (^(ACP::Types::AuthStatusUpdateNotification) -> void)?
+  # @rbs quota_status_update: (^(ACP::Types::Unstable::QuotaStatusUpdateNotification) -> void)?
   # @rbs extension_requests: Hash[String, ^(untyped) -> untyped]
   # @rbs extension_notifications: Hash[String, ^(untyped) -> void]
   # @rbs logger: ACP::Transport::_Logger
@@ -30,6 +32,7 @@ class ACP::ClientConnection
     elicitation: nil,
     mcp_message: nil,
     auth_status_update: nil,
+    quota_status_update: nil,
     extension_requests: {},
     extension_notifications: {},
     logger: ACP::Transport::StderrLogger.new
@@ -47,20 +50,31 @@ class ACP::ClientConnection
       transport:,
       streams: Streams.new(sender: transport, permission:, updates:, logger:),
       inbound:,
-      auth_status_updates: AuthStatusUpdates.new(handler: auth_status_update, logger:)
+      auth_status_updates: StatusUpdates.new(
+        rpc_method: 'auth/status_update',
+        handler: auth_status_update,
+        logger:
+      ) { |params| ACP::Types.parse(ACP::Types::AuthStatusUpdateNotification, params) },
+      quota_status_updates: StatusUpdates.new(
+        rpc_method: 'quota/status_update',
+        handler: quota_status_update,
+        logger:
+      ) { |params| ACP::Types.parse(ACP::Types::Unstable::QuotaStatusUpdateNotification, params) }
     )
   end
 
   # @rbs transport: ACP::Transport::Stdio
   # @rbs streams: ACP::ClientConnection::Streams
   # @rbs inbound: ACP::ClientConnection::Inbound
-  # @rbs auth_status_updates: ACP::ClientConnection::AuthStatusUpdates
+  # @rbs auth_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::AuthStatusUpdateNotification]
+  # @rbs quota_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::Unstable::QuotaStatusUpdateNotification]
   # @rbs return: void
-  def initialize(transport:, streams:, inbound:, auth_status_updates:)
+  def initialize(transport:, streams:, inbound:, auth_status_updates:, quota_status_updates:)
     @transport = transport
     @streams = streams
     @inbound = inbound
     @auth_status_updates = auth_status_updates
+    @quota_status_updates = quota_status_updates
   end
 
   # @rbs return: Thread
@@ -70,7 +84,8 @@ class ACP::ClientConnection
       notifications: {
         'session/update' => @streams.method(:dispatch),
         **@inbound.notifications,
-        **@auth_status_updates.notifications
+        **@auth_status_updates.notifications,
+        **@quota_status_updates.notifications
       }
     )
   end
@@ -86,7 +101,8 @@ class ACP::ClientConnection
     reply = result #: Hash[String, untyped]
     agent_capabilities = reply['agentCapabilities'] || {}
     @inbound.mcp_advertised = ACP::Protocol.mcp_acp_advertised?(agent_capabilities)
-    @auth_status_updates.advertised = ACP::Protocol.auth_status_advertised?(agent_capabilities)
+    @auth_status_updates.advertised = ACP::Protocol.advertised?(response.agent_capabilities, %i[auth status])
+    @quota_status_updates.advertised = ACP::Protocol.quota_advertised?(agent_capabilities['quota'])
     return response if response.protocol_version == ACP::Protocol::PROTOCOL_VERSION
 
     ACP::RequestError.unsupported_protocol_version(
@@ -163,16 +179,16 @@ class ACP::ClientConnection
     parse(ACP::Types::Unstable::SessionStatusResponse, @transport.request('session/status', request.to_h))
   end
 
-  # @rbs request: ACP::Types::Unstable::SessionOptionsRequest
-  # @rbs return: (ACP::Types::Unstable::SessionOptionsResponse | ACP::RequestError)
+  # @rbs request: ACP::Types::SessionOptionsRequest
+  # @rbs return: ACP::Types::SessionOptionsResponse | ACP::RequestError
   def session_options(request)
-    parse(ACP::Types::Unstable::SessionOptionsResponse, @transport.request('session/options', request.to_h))
+    parse(ACP::Types::SessionOptionsResponse, @transport.request('session/options', request.to_h))
   end
 
-  # @rbs request: ACP::Types::Unstable::SetSessionTitleRequest
-  # @rbs return: (ACP::Types::Unstable::SetSessionTitleResponse | ACP::RequestError)
+  # @rbs request: ACP::Types::SetSessionTitleRequest
+  # @rbs return: ACP::Types::SetSessionTitleResponse | ACP::RequestError
   def set_session_title(request)
-    parse(ACP::Types::Unstable::SetSessionTitleResponse, @transport.request('session/set_title', request.to_h))
+    parse(ACP::Types::SetSessionTitleResponse, @transport.request('session/set_title', request.to_h))
   end
 
   # @rbs request: ACP::Types::Unstable::ListProvidersRequest
@@ -224,10 +240,16 @@ class ACP::ClientConnection
     parse(ACP::Types::LogoutResponse, @transport.request('logout', request.to_h))
   end
 
-  # @rbs request: ACP::Types::Unstable::AuthStatusRequest
-  # @rbs return: (ACP::Types::Unstable::AuthStatusResponse | ACP::RequestError)
+  # @rbs request: ACP::Types::AuthStatusRequest
+  # @rbs return: ACP::Types::AuthStatusResponse | ACP::RequestError
   def auth_status(request)
-    parse(ACP::Types::Unstable::AuthStatusResponse, @transport.request('auth/status', request.to_h))
+    parse(ACP::Types::AuthStatusResponse, @transport.request('auth/status', request.to_h))
+  end
+
+  # @rbs request: ACP::Types::Unstable::QuotaStatusRequest
+  # @rbs return: (ACP::Types::Unstable::QuotaStatusResponse | ACP::RequestError)
+  def quota_status(request)
+    parse(ACP::Types::Unstable::QuotaStatusResponse, @transport.request('quota/status', request.to_h))
   end
 
   # @rbs method: String

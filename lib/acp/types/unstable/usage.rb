@@ -5,10 +5,10 @@ class ACP::Types::Unstable::Usage
   attr_reader :total_tokens #: Integer
 
   # @dynamic input_tokens
-  attr_reader :input_tokens #: Integer
+  attr_reader :input_tokens #: Integer?
 
   # @dynamic output_tokens
-  attr_reader :output_tokens #: Integer
+  attr_reader :output_tokens #: Integer?
 
   # @dynamic thought_tokens
   attr_reader :thought_tokens #: Integer?
@@ -23,8 +23,8 @@ class ACP::Types::Unstable::Usage
   attr_reader :meta #: Hash[String, untyped]?
 
   # @rbs total_tokens: Integer
-  # @rbs input_tokens: Integer
-  # @rbs output_tokens: Integer
+  # @rbs input_tokens: Integer?
+  # @rbs output_tokens: Integer?
   # @rbs thought_tokens: Integer?
   # @rbs cached_read_tokens: Integer?
   # @rbs cached_write_tokens: Integer?
@@ -32,8 +32,8 @@ class ACP::Types::Unstable::Usage
   # @rbs return: void
   def initialize(
     total_tokens:,
-    input_tokens:,
-    output_tokens:,
+    input_tokens: nil,
+    output_tokens: nil,
     thought_tokens: nil,
     cached_read_tokens: nil,
     cached_write_tokens: nil,
@@ -54,8 +54,8 @@ class ACP::Types::Unstable::Usage
   def self.from_h(hash)
     new(
       total_tokens: ACP::Types::Check.integer(ACP::Types::Check.key(hash, 'totalTokens'), 'totalTokens', min: 0),
-      input_tokens: ACP::Types::Check.integer(ACP::Types::Check.key(hash, 'inputTokens'), 'inputTokens', min: 0),
-      output_tokens: ACP::Types::Check.integer(ACP::Types::Check.key(hash, 'outputTokens'), 'outputTokens', min: 0),
+      input_tokens: ACP::Types::Check.integer(hash['inputTokens'], 'inputTokens', min: 0, allow_nil: true),
+      output_tokens: ACP::Types::Check.integer(hash['outputTokens'], 'outputTokens', min: 0, allow_nil: true),
       thought_tokens: ACP::Types::Check.integer(hash['thoughtTokens'], 'thoughtTokens', min: 0, allow_nil: true),
       cached_read_tokens: ACP::Types::Check.integer(
         hash['cachedReadTokens'],

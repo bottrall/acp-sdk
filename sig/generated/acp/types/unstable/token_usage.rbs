@@ -1,0 +1,3 @@
+# Generated from lib/acp/types/unstable/token_usage.rb with RBS::Inline
+
+class ACP::Types::Unstable::TokenUsage = ACP::Types::Unstable::SessionUpdate::TokenUsage

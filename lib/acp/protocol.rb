@@ -31,16 +31,13 @@ module ACP::Protocol
     mcp.acp ? true : false
   end
 
-  # @rbs capabilities: Hash[String, untyped]
+  # @rbs quota: untyped
   # @rbs unstable: bool
   # @rbs return: bool
-  def auth_status_advertised?(capabilities, unstable: ACP::Types.unstable_enabled?)
+  def quota_advertised?(quota, unstable: ACP::Types.unstable_enabled?)
     return false unless unstable
 
-    auth = ACP::Types.parse(ACP::Types::Unstable::AgentAuthCapabilities, capabilities['auth'])
-    return false unless auth.is_a?(ACP::Types::Unstable::AgentAuthCapabilities)
-
-    auth.status ? true : false
+    ACP::Types.parse(ACP::Types::Unstable::QuotaCapabilities, quota).is_a?(ACP::Types::Unstable::QuotaCapabilities)
   end
 
   # @rbs capabilities: Hash[String, untyped]

@@ -16,6 +16,9 @@ class ACP::Types::Unstable::ClientSessionCapabilities
   # @dynamic cursors
   attr_reader :cursors #: Hash[String, untyped]?
 
+  # @dynamic token_usage
+  attr_reader :token_usage #: Hash[String, untyped]?
+
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
 
@@ -24,14 +27,24 @@ class ACP::Types::Unstable::ClientSessionCapabilities
   # @rbs notices: Hash[String, untyped]?
   # @rbs prompt_suggestions: ACP::Types::Unstable::PromptSuggestionsCapabilities?
   # @rbs cursors: Hash[String, untyped]?
+  # @rbs token_usage: Hash[String, untyped]?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize(compaction: nil, config_options: nil, notices: nil, prompt_suggestions: nil, cursors: nil, meta: nil)
+  def initialize(
+    compaction: nil,
+    config_options: nil,
+    notices: nil,
+    prompt_suggestions: nil,
+    cursors: nil,
+    token_usage: nil,
+    meta: nil
+  )
     @compaction = compaction
     @config_options = config_options
     @notices = notices
     @prompt_suggestions = prompt_suggestions
     @cursors = cursors
+    @token_usage = token_usage
     @meta = meta
     freeze
   end
@@ -55,6 +68,7 @@ class ACP::Types::Unstable::ClientSessionCapabilities
         allow_nil: true
       ),
       cursors: hash['cursors'],
+      token_usage: hash['tokenUsage'],
       meta: hash['_meta']
     )
   end
@@ -67,6 +81,7 @@ class ACP::Types::Unstable::ClientSessionCapabilities
       'notices' => notices,
       'promptSuggestions' => prompt_suggestions&.to_h,
       'cursors' => cursors,
+      'tokenUsage' => token_usage,
       '_meta' => meta
     }.compact
   end

@@ -1,7 +1,9 @@
 # Generated from lib/acp/client_connection.rb with RBS::Inline
 
 class ACP::ClientConnection
-  @auth_status_updates: ACP::ClientConnection::AuthStatusUpdates
+  @quota_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::Unstable::QuotaStatusUpdateNotification]
+
+  @auth_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::AuthStatusUpdateNotification]
 
   @inbound: ACP::ClientConnection::Inbound
 
@@ -19,19 +21,21 @@ class ACP::ClientConnection
   # @rbs elicitation: ACP::ClientConnection::_Elicitation?
   # @rbs mcp_message: (^(ACP::Types::Unstable::MessageMcpRequest) ->
   #   (ACP::Types::Unstable::MessageMcpResponse::t | ACP::RequestError))?
-  # @rbs auth_status_update: (^(ACP::Types::Unstable::AuthStatusUpdateNotification) -> void)?
+  # @rbs auth_status_update: (^(ACP::Types::AuthStatusUpdateNotification) -> void)?
+  # @rbs quota_status_update: (^(ACP::Types::Unstable::QuotaStatusUpdateNotification) -> void)?
   # @rbs extension_requests: Hash[String, ^(untyped) -> untyped]
   # @rbs extension_notifications: Hash[String, ^(untyped) -> void]
   # @rbs logger: ACP::Transport::_Logger
   # @rbs return: ACP::ClientConnection
-  def self.build: (transport: ACP::Transport::Stdio, permission: ACP::ClientConnection::_PermissionHandler, ?updates: ACP::ClientConnection::_UpdateHandler, ?fs: ACP::ClientConnection::_FileSystem?, ?terminal: ACP::ClientConnection::_Terminal?, ?elicitation: ACP::ClientConnection::_Elicitation?, ?mcp_message: (^(ACP::Types::Unstable::MessageMcpRequest) -> (ACP::Types::Unstable::MessageMcpResponse::t | ACP::RequestError))?, ?auth_status_update: (^(ACP::Types::Unstable::AuthStatusUpdateNotification) -> void)?, ?extension_requests: Hash[String, ^(untyped) -> untyped], ?extension_notifications: Hash[String, ^(untyped) -> void], ?logger: ACP::Transport::_Logger) -> ACP::ClientConnection
+  def self.build: (transport: ACP::Transport::Stdio, permission: ACP::ClientConnection::_PermissionHandler, ?updates: ACP::ClientConnection::_UpdateHandler, ?fs: ACP::ClientConnection::_FileSystem?, ?terminal: ACP::ClientConnection::_Terminal?, ?elicitation: ACP::ClientConnection::_Elicitation?, ?mcp_message: (^(ACP::Types::Unstable::MessageMcpRequest) -> (ACP::Types::Unstable::MessageMcpResponse::t | ACP::RequestError))?, ?auth_status_update: (^(ACP::Types::AuthStatusUpdateNotification) -> void)?, ?quota_status_update: (^(ACP::Types::Unstable::QuotaStatusUpdateNotification) -> void)?, ?extension_requests: Hash[String, ^(untyped) -> untyped], ?extension_notifications: Hash[String, ^(untyped) -> void], ?logger: ACP::Transport::_Logger) -> ACP::ClientConnection
 
   # @rbs transport: ACP::Transport::Stdio
   # @rbs streams: ACP::ClientConnection::Streams
   # @rbs inbound: ACP::ClientConnection::Inbound
-  # @rbs auth_status_updates: ACP::ClientConnection::AuthStatusUpdates
+  # @rbs auth_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::AuthStatusUpdateNotification]
+  # @rbs quota_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::Unstable::QuotaStatusUpdateNotification]
   # @rbs return: void
-  def initialize: (transport: ACP::Transport::Stdio, streams: ACP::ClientConnection::Streams, inbound: ACP::ClientConnection::Inbound, auth_status_updates: ACP::ClientConnection::AuthStatusUpdates) -> void
+  def initialize: (transport: ACP::Transport::Stdio, streams: ACP::ClientConnection::Streams, inbound: ACP::ClientConnection::Inbound, auth_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::AuthStatusUpdateNotification], quota_status_updates: ACP::ClientConnection::StatusUpdates[ACP::Types::Unstable::QuotaStatusUpdateNotification]) -> void
 
   # @rbs return: Thread
   def start: () -> Thread
@@ -86,13 +90,13 @@ class ACP::ClientConnection
   # @rbs return: (ACP::Types::Unstable::SessionStatusResponse | ACP::RequestError)
   def session_status: (ACP::Types::Unstable::SessionStatusRequest request) -> (ACP::Types::Unstable::SessionStatusResponse | ACP::RequestError)
 
-  # @rbs request: ACP::Types::Unstable::SessionOptionsRequest
-  # @rbs return: (ACP::Types::Unstable::SessionOptionsResponse | ACP::RequestError)
-  def session_options: (ACP::Types::Unstable::SessionOptionsRequest request) -> (ACP::Types::Unstable::SessionOptionsResponse | ACP::RequestError)
+  # @rbs request: ACP::Types::SessionOptionsRequest
+  # @rbs return: ACP::Types::SessionOptionsResponse | ACP::RequestError
+  def session_options: (ACP::Types::SessionOptionsRequest request) -> (ACP::Types::SessionOptionsResponse | ACP::RequestError)
 
-  # @rbs request: ACP::Types::Unstable::SetSessionTitleRequest
-  # @rbs return: (ACP::Types::Unstable::SetSessionTitleResponse | ACP::RequestError)
-  def set_session_title: (ACP::Types::Unstable::SetSessionTitleRequest request) -> (ACP::Types::Unstable::SetSessionTitleResponse | ACP::RequestError)
+  # @rbs request: ACP::Types::SetSessionTitleRequest
+  # @rbs return: ACP::Types::SetSessionTitleResponse | ACP::RequestError
+  def set_session_title: (ACP::Types::SetSessionTitleRequest request) -> (ACP::Types::SetSessionTitleResponse | ACP::RequestError)
 
   # @rbs request: ACP::Types::Unstable::ListProvidersRequest
   # @rbs return: (ACP::Types::Unstable::ListProvidersResponse | ACP::RequestError)
@@ -126,9 +130,13 @@ class ACP::ClientConnection
   # @rbs return: ACP::Types::LogoutResponse | ACP::RequestError
   def logout: (ACP::Types::LogoutRequest request) -> (ACP::Types::LogoutResponse | ACP::RequestError)
 
-  # @rbs request: ACP::Types::Unstable::AuthStatusRequest
-  # @rbs return: (ACP::Types::Unstable::AuthStatusResponse | ACP::RequestError)
-  def auth_status: (ACP::Types::Unstable::AuthStatusRequest request) -> (ACP::Types::Unstable::AuthStatusResponse | ACP::RequestError)
+  # @rbs request: ACP::Types::AuthStatusRequest
+  # @rbs return: ACP::Types::AuthStatusResponse | ACP::RequestError
+  def auth_status: (ACP::Types::AuthStatusRequest request) -> (ACP::Types::AuthStatusResponse | ACP::RequestError)
+
+  # @rbs request: ACP::Types::Unstable::QuotaStatusRequest
+  # @rbs return: (ACP::Types::Unstable::QuotaStatusResponse | ACP::RequestError)
+  def quota_status: (ACP::Types::Unstable::QuotaStatusRequest request) -> (ACP::Types::Unstable::QuotaStatusResponse | ACP::RequestError)
 
   # @rbs method: String
   # @rbs params: untyped

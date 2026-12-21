@@ -86,17 +86,18 @@ class ClientConnectionInbound
   end
 end
 
-class ClientConnectionAuthStatusUpdates
-  def initialize(log)
+class ClientConnectionStatusUpdates
+  def initialize(log, name)
     @log = log
+    @name = name
   end
 
   def notifications
-    { 'auth/status_update' => :auth_status_route }
+    { "#{@name}/status_update" => :"#{@name}_status_route" }
   end
 
   def advertised=(advertised)
-    @log << [:auth_status_advertised, advertised]
+    @log << [:"#{@name}_status_advertised", advertised]
   end
 end
 
@@ -116,12 +117,17 @@ describe ACP::ClientConnection do
     @transport = ClientConnectionTransport.new(@log)
     @streams = ClientConnectionStreams.new(@log)
     @inbound = ClientConnectionInbound.new(@log)
-    @auth_status_updates = ClientConnectionAuthStatusUpdates.new(@log)
+    @auth_status_updates = ClientConnectionStatusUpdates.new(@log, 'auth')
+    @quota_status_updates = ClientConnectionStatusUpdates.new(@log, 'quota')
   end
 
   def connection
     ACP::ClientConnection.new(
-      transport: @transport, streams: @streams, inbound: @inbound, auth_status_updates: @auth_status_updates
+      transport: @transport,
+      streams: @streams,
+      inbound: @inbound,
+      auth_status_updates: @auth_status_updates,
+      quota_status_updates: @quota_status_updates
     )
   end
 
@@ -251,18 +257,6 @@ describe ACP::ClientConnection do
       )
     end
 
-    it 'wires the auth_status_update handler to auth/status_update' do
-      client = built(auth_status_update: recording(:auth_status_update))
-      @transport.replies['initialize'] = {
-        'protocolVersion' => 1, 'agentCapabilities' => { 'auth' => { 'status' => {} } }
-      }
-      client.connect(initialize_request)
-      @log.clear
-      @transport.notification_handlers.fetch('auth/status_update').call({ 'state' => 'authenticated' })
-
-      assert_equal [[:auth_status_update, ACP::Types::Unstable::AuthStatusUpdateNotification]], @log
-    end
-
     it 'wires the mcp_message handler and the extension handlers' do
       mcp = ->(_request) {}
       request = ->(_params) {}
@@ -281,6 +275,40 @@ describe ACP::ClientConnection do
           @transport.notification_handlers.fetch('_myapp/note').equal?(notification)
         ]
       )
+    end
+
+    it 'wires the auth_status_update handler to auth/status_update' do
+      client = built(auth_status_update: recording(:auth_status_update))
+      @transport.replies['initialize'] = {
+        'protocolVersion' => 1, 'agentCapabilities' => { 'auth' => { 'status' => {} } }
+      }
+      client.connect(initialize_request)
+      @log.clear
+      @transport.notification_handlers.fetch('auth/status_update').call({ 'state' => 'authenticated' })
+
+      assert_equal [[:auth_status_update, ACP::Types::AuthStatusUpdateNotification]], @log
+    end
+
+    it 'wires the quota_status_update handler to quota/status_update' do
+      client = built(quota_status_update: recording(:quota_status_update))
+      @transport.replies['initialize'] = { 'protocolVersion' => 1, 'agentCapabilities' => { 'quota' => {} } }
+      client.connect(initialize_request)
+      @log.clear
+      @transport.notification_handlers.fetch('quota/status_update').call({ 'pools' => [] })
+
+      assert_equal [[:quota_status_update, ACP::Types::Unstable::QuotaStatusUpdateNotification]], @log
+    end
+
+    it 'builds with a quota_status_update handler when the unstable types are not loaded' do
+      out, _err = Open3.capture3('bundle', 'exec', 'ruby', '-I', 'lib', '-e', <<~RUBY)
+        require 'acp/sdk'
+
+        transport = ACP::Transport::Stdio.new(input: $stdin, output: $stdout)
+        connection = ACP::ClientConnection.build(transport:, permission: ->(_r) {}, quota_status_update: ->(_n) {})
+        print connection.class
+      RUBY
+
+      assert_equal 'ACP::ClientConnection', out
     end
   end
 
@@ -309,10 +337,13 @@ describe ACP::ClientConnection do
       )
     end
 
-    it 'routes the auth status updates notifications' do
+    it 'routes the auth and quota status updates notifications' do
       connection.start
 
-      assert_equal :auth_status_route, @transport.notification_handlers.fetch('auth/status_update')
+      assert_equal(
+        %i[auth_status_route quota_status_route],
+        @transport.notification_handlers.values_at('auth/status_update', 'quota/status_update')
+      )
     end
   end
 
@@ -321,7 +352,7 @@ describe ACP::ClientConnection do
     listed = SCHEMA_METHODS.fetch('clientMethods')
 
     def routed
-      built(mcp_message: ->(_request) {}, auth_status_update: ->(_notification) {})
+      built(mcp_message: ->(_request) {}, auth_status_update: ->(_n) {}, quota_status_update: ->(_n) {})
       @transport.handlers.keys + @transport.notification_handlers.keys
     end
 
@@ -348,7 +379,8 @@ describe ACP::ClientConnection do
           [:advertise, request.client_capabilities],
           [:request, 'initialize', request.to_h],
           [:mcp_advertised, false],
-          [:auth_status_advertised, false]
+          [:auth_status_advertised, false],
+          [:quota_status_advertised, false]
         ],
         @log
       )
@@ -377,7 +409,14 @@ describe ACP::ClientConnection do
       }
       connection.connect(initialize_request)
 
-      assert_equal [:auth_status_advertised, true], @log.last
+      assert_includes @log, [:auth_status_advertised, true]
+    end
+
+    it 'tells the quota status updates the agent advertised quota when its reply does' do
+      @transport.replies['initialize'] = { 'protocolVersion' => 1, 'agentCapabilities' => { 'quota' => {} } }
+      connection.connect(initialize_request)
+
+      assert_equal [:quota_status_advertised, true], @log.last
     end
 
     it "returns the agent's error" do
@@ -518,17 +557,17 @@ describe ACP::ClientConnection do
   it_sends(
     :session_options,
     'session/options',
-    ACP::Types::Unstable::SessionOptionsRequest.new(cwd: '/work'),
+    ACP::Types::SessionOptionsRequest.new(cwd: '/work'),
     {},
-    ACP::Types::Unstable::SessionOptionsResponse
+    ACP::Types::SessionOptionsResponse
   )
 
   it_sends(
     :set_session_title,
     'session/set_title',
-    ACP::Types::Unstable::SetSessionTitleRequest.new(session_id: 's1', title: 'Refactor'),
+    ACP::Types::SetSessionTitleRequest.new(session_id: 's1', title: 'Refactor'),
     { 'title' => 'Refactor' },
-    ACP::Types::Unstable::SetSessionTitleResponse
+    ACP::Types::SetSessionTitleResponse
   )
 
   it_sends(
@@ -599,9 +638,17 @@ describe ACP::ClientConnection do
   it_sends(
     :auth_status,
     'auth/status',
-    ACP::Types::Unstable::AuthStatusRequest.new,
+    ACP::Types::AuthStatusRequest.new,
     { 'state' => 'authenticated' },
-    ACP::Types::Unstable::AuthStatusResponse
+    ACP::Types::AuthStatusResponse
+  )
+
+  it_sends(
+    :quota_status,
+    'quota/status',
+    ACP::Types::Unstable::QuotaStatusRequest.new,
+    { 'pools' => [] },
+    ACP::Types::Unstable::QuotaStatusResponse
   )
 
   describe 'ext_request' do

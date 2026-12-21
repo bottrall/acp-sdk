@@ -16,6 +16,9 @@ class ACP::Types::Unstable::ClientSessionCapabilities
   # @dynamic cursors
   attr_reader cursors: Hash[String, untyped]?
 
+  # @dynamic token_usage
+  attr_reader token_usage: Hash[String, untyped]?
+
   # @dynamic meta
   attr_reader meta: Hash[String, untyped]?
 
@@ -24,9 +27,10 @@ class ACP::Types::Unstable::ClientSessionCapabilities
   # @rbs notices: Hash[String, untyped]?
   # @rbs prompt_suggestions: ACP::Types::Unstable::PromptSuggestionsCapabilities?
   # @rbs cursors: Hash[String, untyped]?
+  # @rbs token_usage: Hash[String, untyped]?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize: (?compaction: Hash[String, untyped]?, ?config_options: ACP::Types::SessionConfigOptionsCapabilities?, ?notices: Hash[String, untyped]?, ?prompt_suggestions: ACP::Types::Unstable::PromptSuggestionsCapabilities?, ?cursors: Hash[String, untyped]?, ?meta: Hash[String, untyped]?) -> void
+  def initialize: (?compaction: Hash[String, untyped]?, ?config_options: ACP::Types::SessionConfigOptionsCapabilities?, ?notices: Hash[String, untyped]?, ?prompt_suggestions: ACP::Types::Unstable::PromptSuggestionsCapabilities?, ?cursors: Hash[String, untyped]?, ?token_usage: Hash[String, untyped]?, ?meta: Hash[String, untyped]?) -> void
 
   # @rbs hash: Hash[String, untyped]
   # @rbs return: ACP::Types::Unstable::ClientSessionCapabilities
