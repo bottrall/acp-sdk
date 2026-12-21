@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.16.0](https://github.com/bottrall/acp-sdk/compare/v0.15.0...v0.16.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* the session options, session title and auth status types (AuthStatusRequest, AuthStatusResponse, AuthStatusUpdateNotification, AgentAuthCapabilities, AuthStatusCapabilities, AuthState, AuthAccount, SessionOptions*, SetSessionTitle*, SessionTitleCapabilities, InitialSessionConfigOption) move from ACP::Types::Unstable to ACP::Types: drop the Unstable:: prefix. ACP::ClientConnection::AuthStatusUpdates and ACP::Protocol.auth_status_advertised? are removed. ClientConnection.new now also takes quota_status_updates:, AgentConnection::Client.new requires quota_advertised:, and OptionalRoute's system_prompt: keyword is now session_setup:. The unstable PromptResponse#usage and IdleStateUpdate#usage fields are gone upstream; report usage with the token_usage session update.
+
+### Features
+
+* update the vendored schema to v1.39.0 ([#249](https://github.com/bottrall/acp-sdk/issues/249)) ([94fff6b](https://github.com/bottrall/acp-sdk/commit/94fff6b2d4d06aa9487897504855ab76131b1a29))
+
 ## [0.15.0](https://github.com/bottrall/acp-sdk/compare/v0.14.1...v0.15.0) (2026-12-20)
 
 
