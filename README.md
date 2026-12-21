@@ -73,7 +73,12 @@ Each request method returns its response type, or an [`ACP::RequestError`](#erro
 
 `start` raises `ArgumentError` if you advertise a capability without implementing its method. Requests for anything you don't advertise are rejected before they reach your agent. That includes a session request carrying a `systemPrompt`: `capabilities.session_capabilities` must set `system_prompt`, which admits `append` mode only. `override` mode also needs `system_prompt.mode.override`, and any other mode is always rejected. A session request carrying `configOptions` entries needs `capabilities.session_capabilities` to set `options`.
 
-Two rules are yours to follow, since the SDK passes your responses through as they are. `session_options` must not return `boolean` config options unless the client advertised `session.config_options.boolean`, which you can read from `client.capabilities`. `auth_status` must not return `auth_required`: clients call it to learn whether they need to authenticate.
+The SDK passes the requests it admits and your responses through as they are, so these rules are yours to follow:
+
+- Include `boolean` config options in a `configOptions` you send, from any method, only when the client advertised `session.config_options.boolean`, which you can read from `client.capabilities`.
+- When you advertise `options`, a session request's `configOptions` entries apply in order. Reject the request with `invalid_params` if two entries share a `config_id`, ignore an entry you can't apply, and respond with the values the session actually has. The SDK already rejects entries that don't parse.
+- `session_options` must not create, resume or change a session, send session updates, or add to `session/list`. It answers a `session_id` that doesn't exist with `resource_not_found`.
+- `auth_status` must not change any state or return `auth_required`: clients call it to learn whether they need to authenticate.
 
 ### Calling the client
 
