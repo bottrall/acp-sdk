@@ -64,12 +64,14 @@ describe ACP::AgentConnection do
     set_provider
     disable_provider
     auth_status
+    quota_status
   ].freeze
   per_session = %i[change_session_mode change_session_config_option].freeze
+  new_session = { 'cwd' => '/work', 'mcpServers' => [] }.freeze
   set_provider = { 'providerId' => 'anthropic', 'apiType' => 'anthropic', 'baseUrl' => 'https://api.example.com' }
   routes = [
     ['authenticate', { 'methodId' => 'token' }, :authenticate, ACP::Types::AuthenticateRequest],
-    ['session/new', { 'cwd' => '/work', 'mcpServers' => [] }, :new_session, ACP::Types::NewSessionRequest],
+    ['session/new', new_session, :new_session, ACP::Types::NewSessionRequest],
     ['session/prompt', { 'sessionId' => 's', 'prompt' => [] }, :prompt, ACP::Types::PromptRequest],
     [
       'session/load',
@@ -82,6 +84,14 @@ describe ACP::AgentConnection do
     ['session/close', { 'sessionId' => 's' }, :close_session, ACP::Types::CloseSessionRequest],
     ['session/delete', { 'sessionId' => 's' }, :delete_session, ACP::Types::DeleteSessionRequest],
     ['logout', {}, :logout, ACP::Types::LogoutRequest],
+    ['session/options', { 'cwd' => '/work' }, :session_options, ACP::Types::SessionOptionsRequest],
+    [
+      'session/set_title',
+      { 'sessionId' => 's', 'title' => 'Refactor' },
+      :change_session_title,
+      ACP::Types::SetSessionTitleRequest
+    ],
+    ['auth/status', {}, :auth_status, ACP::Types::AuthStatusRequest],
     [
       'session/set_mode',
       { 'sessionId' => 's', 'modeId' => 'code' },
@@ -100,13 +110,6 @@ describe ACP::AgentConnection do
     ['session/archive', { 'sessionId' => 's' }, :archive_session, ACP::Types::Unstable::ArchiveSessionRequest],
     ['session/unarchive', { 'sessionId' => 's' }, :unarchive_session, ACP::Types::Unstable::UnarchiveSessionRequest],
     ['session/status', { 'sessionId' => 's' }, :session_status, ACP::Types::Unstable::SessionStatusRequest],
-    ['session/options', { 'cwd' => '/work' }, :session_options, ACP::Types::Unstable::SessionOptionsRequest],
-    [
-      'session/set_title',
-      { 'sessionId' => 's', 'title' => 'Refactor' },
-      :change_session_title,
-      ACP::Types::Unstable::SetSessionTitleRequest
-    ],
     ['providers/list', {}, :list_providers, ACP::Types::Unstable::ListProvidersRequest],
     ['providers/set', set_provider, :set_provider, ACP::Types::Unstable::SetProviderRequest],
     [
@@ -115,7 +118,7 @@ describe ACP::AgentConnection do
       :disable_provider,
       ACP::Types::Unstable::DisableProviderRequest
     ],
-    ['auth/status', {}, :auth_status, ACP::Types::Unstable::AuthStatusRequest]
+    ['quota/status', {}, :quota_status, ACP::Types::Unstable::QuotaStatusRequest]
   ].freeze
   let(:reader) { Object.new }
   let(:transport) { AgentConnectionTransport.new(reader) }
@@ -128,17 +131,18 @@ describe ACP::AgentConnection do
   end
   let(:auth_status) do
     ACP::Types::AgentCapabilities.new(
-      auth: ACP::Types::Unstable::AgentAuthCapabilities.new(status: ACP::Types::Unstable::AuthStatusCapabilities.new)
+      auth: ACP::Types::AgentAuthCapabilities.new(status: ACP::Types::AuthStatusCapabilities.new)
     )
   end
   let(:everything) do
     ACP::Types::Unstable::AgentCapabilities.new(
       load_session: true,
-      auth: ACP::Types::Unstable::AgentAuthCapabilities.new(
+      auth: ACP::Types::AgentAuthCapabilities.new(
         logout: ACP::Types::LogoutCapabilities.new,
-        status: ACP::Types::Unstable::AuthStatusCapabilities.new
+        status: ACP::Types::AuthStatusCapabilities.new
       ),
       providers: ACP::Types::Unstable::ProvidersCapabilities.new,
+      quota: ACP::Types::Unstable::QuotaCapabilities.new,
       session_capabilities: ACP::Types::Unstable::SessionCapabilities.new(
         list: ACP::Types::SessionListCapabilities.new,
         resume: ACP::Types::SessionResumeCapabilities.new,
@@ -147,14 +151,15 @@ describe ACP::AgentConnection do
         fork: ACP::Types::Unstable::SessionForkCapabilities.new,
         archive: ACP::Types::Unstable::SessionArchiveCapabilities.new,
         status: ACP::Types::Unstable::SessionStatusCapabilities.new,
-        options: ACP::Types::Unstable::SessionOptionsCapabilities.new,
-        title: ACP::Types::Unstable::SessionTitleCapabilities.new
+        options: ACP::Types::SessionOptionsCapabilities.new,
+        title: ACP::Types::SessionTitleCapabilities.new
       )
     )
   end
   let(:status_update) do
-    ACP::Types::Unstable::AuthStatusUpdateNotification.new(state: ACP::Types::Unstable::AuthState::AUTHENTICATED)
+    ACP::Types::AuthStatusUpdateNotification.new(state: ACP::Types::AuthState::AUTHENTICATED)
   end
+  let(:quota_update) { ACP::Types::Unstable::QuotaStatusUpdateNotification.new(pools: []) }
   let(:mcp_request) do
     ACP::Types::Unstable::MessageMcpRequest.new(server_id: 'srv_1', request_id: 'mcp_1', method: 'tools/call')
   end
@@ -168,6 +173,12 @@ describe ACP::AgentConnection do
 
   def start(agent = AgentConnectionAgent.new, **)
     connection(agent, **).start
+  end
+
+  define_method(:setup_reply) do |rpc_method, params, capabilities|
+    agent = AgentConnectionAgent.new(*optional)
+    start(agent, capabilities:)
+    [transport.requests.fetch(rpc_method).call(params), agent.calls.map(&:first)]
   end
 
   define_method(:answer) do |rpc_method, params|
@@ -191,41 +202,6 @@ describe ACP::AgentConnection do
   end
 
   describe '#start' do
-    it 'hands the factory a client that sends over the transport' do
-      start
-      @client.ext_notify('_myapp/event', { 'n' => 1 })
-
-      assert_equal [ACP::AgentConnection::Client, 1], [@client.class, transport.sent.size]
-    end
-
-    it 'lets the client send mcp/message when mcpCapabilities.acp is advertised' do
-      start(AgentConnectionAgent.new(:mcp_message_notification), capabilities: acp)
-      @client.mcp_message(mcp_request)
-
-      assert_equal 1, transport.sent.size
-    end
-
-    it 'keeps the client from sending mcp/message unless mcpCapabilities.acp is advertised' do
-      start
-      @client.mcp_message(mcp_request)
-
-      assert_empty transport.sent
-    end
-
-    it 'lets the client send auth/status_update when auth.status is advertised' do
-      start(AgentConnectionAgent.new(:auth_status), capabilities: auth_status)
-      @client.auth_status_update(status_update)
-
-      assert_equal 1, transport.sent.size
-    end
-
-    it 'keeps the client from sending auth/status_update unless auth.status is advertised' do
-      start
-      @client.auth_status_update(status_update)
-
-      assert_empty transport.sent
-    end
-
     it 'refuses to start, naming the advertised methods the agent lacks' do
       capabilities = ACP::Types::AgentCapabilities.new(
         load_session: true,
@@ -257,6 +233,58 @@ describe ACP::AgentConnection do
       )
     end
 
+    it 'hands the factory a client that sends over the transport' do
+      start
+      @client.ext_notify('_myapp/event', { 'n' => 1 })
+
+      assert_equal [ACP::AgentConnection::Client, 1], [@client.class, transport.sent.size]
+    end
+
+    it 'lets the client send mcp/message when mcpCapabilities.acp is advertised' do
+      start(AgentConnectionAgent.new(:mcp_message_notification), capabilities: acp)
+      @client.mcp_message(mcp_request)
+
+      assert_equal 1, transport.sent.size
+    end
+
+    it 'keeps the client from sending mcp/message unless mcpCapabilities.acp is advertised' do
+      start
+      @client.mcp_message(mcp_request)
+
+      assert_empty transport.sent
+    end
+
+    it 'lets the client send auth/status_update when auth.status is advertised' do
+      start(AgentConnectionAgent.new(:auth_status), capabilities: auth_status)
+      @client.initialized = true
+      @client.auth_status_update(status_update)
+
+      assert_equal 1, transport.sent.size
+    end
+
+    it 'keeps the client from sending auth/status_update unless auth.status is advertised' do
+      start
+      @client.auth_status_update(status_update)
+
+      assert_empty transport.sent
+    end
+
+    it 'lets the client send quota/status_update when quota is advertised' do
+      capabilities = ACP::Types::Unstable::AgentCapabilities.new(quota: ACP::Types::Unstable::QuotaCapabilities.new)
+      start(AgentConnectionAgent.new(:quota_status), capabilities:)
+      @client.initialized = true
+      @client.quota_status_update(quota_update)
+
+      assert_equal 1, transport.sent.size
+    end
+
+    it 'keeps the client from sending quota/status_update unless quota is advertised' do
+      start
+      @client.quota_status_update(quota_update)
+
+      assert_empty transport.sent
+    end
+
     it 'leaves out the optional routes initialize does not advertise, even when the agent defines them' do
       start(AgentConnectionAgent.new(*optional))
 
@@ -274,6 +302,7 @@ describe ACP::AgentConnection do
           providers/disable
           providers/list
           providers/set
+          quota/status
           session/archive
           session/close
           session/delete
@@ -354,7 +383,7 @@ describe ACP::AgentConnection do
           fork: ACP::Types::Unstable::SessionForkCapabilities.new
         ),
         providers: ACP::Types::Unstable::ProvidersCapabilities.new,
-        auth: ACP::Types::Unstable::AgentAuthCapabilities.new(status: ACP::Types::Unstable::AuthStatusCapabilities.new)
+        quota: ACP::Types::Unstable::QuotaCapabilities.new
       )
       connection(AgentConnectionAgent.new, capabilities:).start(unstable: false)
 
@@ -464,7 +493,6 @@ describe ACP::AgentConnection do
 
   describe 'systemPrompt' do
     carrying = (routes + unstable_routes).select { |*, type| type.method_defined?(:system_prompt) }
-    new_session = { 'cwd' => '/work', 'mcpServers' => [] }
     override = ACP::Types::SessionSystemPromptModeCapabilities.new(
       override: ACP::Types::SessionSystemPromptOverrideCapabilities.new
     )
@@ -481,11 +509,8 @@ describe ACP::AgentConnection do
     end
 
     define_method(:prompt_reply) do |rpc_method, params, capabilities, mode = 'append'|
-      agent = AgentConnectionAgent.new(*optional)
-      start(agent, capabilities:)
       system_prompt = { 'mode' => mode, 'content' => [{ 'type' => 'text', 'text' => 'Be terse.' }] }
-      reply = transport.requests.fetch(rpc_method).call(params.merge('systemPrompt' => system_prompt))
-      [reply, agent.calls.map(&:first)]
+      setup_reply(rpc_method, params.merge('systemPrompt' => system_prompt), capabilities)
     end
 
     it 'refuses session/new carrying one when the agent advertised no session capabilities' do
@@ -546,13 +571,54 @@ describe ACP::AgentConnection do
     end
   end
 
+  describe 'configOptions' do
+    carrying = (routes + unstable_routes).select { |*, type| type.method_defined?(:config_options) }
+    entries = { 'configOptions' => [{ 'configId' => 'model', 'value' => 'fast' }] }.freeze
+    unoptioned = ACP::Types::Unstable::AgentCapabilities.new(
+      load_session: true,
+      session_capabilities: ACP::Types::Unstable::SessionCapabilities.new(
+        resume: ACP::Types::SessionResumeCapabilities.new,
+        fork: ACP::Types::Unstable::SessionForkCapabilities.new
+      )
+    )
+
+    it "answers session/new carrying an empty list with the agent's new_session, whatever the agent advertised" do
+      _reply, calls = setup_reply('session/new', new_session.merge('configOptions' => []), bare)
+
+      assert_equal [:new_session], calls
+    end
+
+    it 'refuses session/new carrying entries when the agent advertised no session capabilities' do
+      reply, = setup_reply('session/new', new_session.merge(entries), bare)
+
+      assert_equal ACP::RequestError.unadvertised_agent_param('sessionCapabilities.options').to_h, reply.to_h
+    end
+
+    carrying.each do |rpc_method, params, agent_method|
+      it "refuses #{rpc_method} carrying entries without calling the agent unless the agent advertised options" do
+        reply, calls = setup_reply(rpc_method, params.merge(entries), unoptioned)
+
+        assert_equal(
+          [ACP::RequestError.unadvertised_agent_param('sessionCapabilities.options').to_h, []],
+          [reply.to_h, calls]
+        )
+      end
+
+      it "answers #{rpc_method} carrying entries with the agent's #{agent_method} when the agent advertised options" do
+        _reply, calls = setup_reply(rpc_method, params.merge(entries), everything)
+
+        assert_equal [agent_method], calls
+      end
+    end
+  end
+
   describe 'initialize' do
     let(:cursor_update) { ACP::Types::Unstable::SessionUpdate::CursorUpdate.new(cursor_id: 'c') }
 
     def connect(client_capabilities = nil, **)
       start(**)
       params = { 'protocolVersion' => 1, 'clientCapabilities' => client_capabilities }.compact
-      transport.requests.fetch('initialize').call(params)
+      transport.requests.fetch('initialize').call(params).result
     end
 
     it 'gives the client handle the capabilities the client sent' do
@@ -581,6 +647,16 @@ describe ACP::AgentConnection do
       assert_empty transport.sent
     end
 
+    it 'marks the client handle initialized only once the response is sent, so status updates follow it' do
+      start(AgentConnectionAgent.new(:auth_status), capabilities: auth_status)
+      reply = transport.requests.fetch('initialize').call({ 'protocolVersion' => 1 })
+      before = @client.auth_status_update(status_update)
+      reply.after.call
+
+      assert_equal [ACP::RequestError.not_initialized.to_h, nil],
+                   [before.to_h, @client.auth_status_update(status_update)]
+    end
+
     it 'answers with the protocol version, the capabilities and the agent info' do
       agent_info = ACP::Types::Implementation.new(name: 'agent', version: '1.0.0')
       response = connect(agent_info:)
@@ -595,7 +671,7 @@ describe ACP::AgentConnection do
       def advertised(auth_methods, client_capabilities = nil)
         start(AgentConnectionAgent.new(:authenticate), auth_methods:)
         params = { 'protocolVersion' => 1, 'clientCapabilities' => client_capabilities }.compact
-        transport.requests.fetch('initialize').call(params).auth_methods
+        transport.requests.fetch('initialize').call(params).result.auth_methods
       end
 
       it 'advertises every auth method to a client with terminal auth' do

@@ -65,13 +65,20 @@ Each request method returns its response type, or an [`ACP::RequestError`](#erro
 | --- | --- |
 | `new_session`, `prompt`, `cancel` | Always |
 | `load_session` | `capabilities` sets `load_session` |
-| `list_sessions`, `resume_session`, `close_session`, `delete_session` | `capabilities.session_capabilities` sets `list`, `resume`, `close` or `delete` |
+| `list_sessions`, `resume_session`, `close_session`, `delete_session`, `session_options`, `change_session_title` | `capabilities.session_capabilities` sets `list`, `resume`, `close`, `delete`, `options` or `title` |
 | `authenticate` | You pass `auth_methods:` |
-| `logout` | `capabilities.auth` sets `logout` |
+| `logout`, `auth_status` | `capabilities.auth` sets `logout` or `status` |
 | `change_session_mode`, `change_session_config_option` | Your sessions offer modes or config options |
 | `session_created(response)` | You want a hook after `session/new` is answered, e.g. to send available commands |
 
-`start` raises `ArgumentError` if you advertise a capability without implementing its method. Requests for anything you don't advertise are rejected before they reach your agent. That includes a session request carrying a `systemPrompt`: `capabilities.session_capabilities` must set `system_prompt`, which admits `append` mode only. `override` mode also needs `system_prompt.mode.override`, and any other mode is always rejected.
+`start` raises `ArgumentError` if you advertise a capability without implementing its method. Requests for anything you don't advertise are rejected before they reach your agent. That includes a session request carrying a `systemPrompt`: `capabilities.session_capabilities` must set `system_prompt`, which admits `append` mode only. `override` mode also needs `system_prompt.mode.override`, and any other mode is always rejected. A session request carrying `configOptions` entries needs `capabilities.session_capabilities` to set `options`.
+
+The SDK passes the requests it admits and your responses through as they are, so these rules are yours to follow:
+
+- Include `boolean` config options in a `configOptions` you send, from any method, only when the client advertised `session.config_options.boolean`, which you can read from `client.capabilities`.
+- When you advertise `options`, a session request's `configOptions` entries apply in order. Reject the request with `invalid_params` if two entries share a `config_id`, ignore an entry you can't apply, and respond with the values the session actually has. The SDK already rejects entries that don't parse.
+- `session_options` must not create, resume or change a session, send session updates, or add to `session/list`. It answers a `session_id` that doesn't exist with `resource_not_found`.
+- `auth_status` must not change any state or return `auth_required`: clients call it to learn whether they need to authenticate.
 
 ### Calling the client
 
@@ -83,6 +90,7 @@ Each request method returns its response type, or an [`ACP::RequestError`](#erro
 | `read_text_file`, `write_text_file` | Reads and writes files through the editor |
 | `create_terminal`, `terminal_output`, `wait_for_terminal_exit`, `kill_terminal`, `release_terminal` | Runs commands in the editor. Release every terminal you create. |
 | `create_elicitation`, `complete_elicitation` | Asks the user for structured input |
+| `auth_status_update(notification)` | Tells the client your sign-in state changed. Needs `capabilities.auth` to set `status`, and without it returns an error without contacting the client. Until the `initialize` response is sent it returns `ACP::RequestError.not_initialized` instead. |
 | `capabilities` | The client's `ClientCapabilities` (`nil` until the client connects) |
 
 File, terminal and elicitation calls need the matching client capability. Without it they return an error without contacting the client, so check `client.capabilities` before offering a feature that depends on one.
@@ -97,8 +105,9 @@ File, terminal and elicitation calls need the matching client capability. Withou
 | `SubagentUpdate`, `SessionMessage`, `SessionMessageChunk`, and a `ToolCall` or `ToolCallUpdate` with `session` content | `subagents` |
 | `PromptSuggestionsUpdate` ([unstable](#unstable-features)) | `session.promptSuggestions` |
 | `CursorUpdate` ([unstable](#unstable-features)) | `session.cursors` |
+| `TokenUsage` ([unstable](#unstable-features)) | `session.tokenUsage` |
 
-An update is gated by its `sessionUpdate` name, so the table holds whether you build it from `ACP::Types`, from `ACP::Types::Unstable` or as a raw Hash. The two unstable capabilities can only be read once you `require 'acp/types/unstable'`: without it those two updates are always refused.
+An update is gated by its `sessionUpdate` name, so the table holds whether you build it from `ACP::Types`, from `ACP::Types::Unstable` or as a raw Hash. The unstable capabilities can only be read once you `require 'acp/types/unstable'`: without it those updates are always refused.
 
 `request_permission` needs `subagents` too when its tool call has `session` content, and without it returns an error without contacting the client.
 
@@ -181,6 +190,8 @@ A handler object needs only the methods of the capabilities you advertise. Each 
 
 `permission` and the request methods each run on their own thread, so they can block while the user decides. `updates` and `complete_elicitation` must return quickly.
 
+To hear when the agent's sign-in state changes, pass `auth_status_update:`, a callable that must return quickly. It's called only once the agent advertises `auth.status`. An update that arrives before `connect` has read the agent's capabilities is held, and `connect` calls the callable with the latest one it held. Treat a `state` you don't recognise as `unknown`.
+
 ## Errors
 
 `ACP::RequestError` is what you return to reject a request, and what you get back when the other side rejects yours. Errors are returned, never raised:
@@ -231,12 +242,10 @@ Once loaded, the connections support these methods. An agent implements each whe
 | `fork_session` | `session_capabilities.fork` |
 | `archive_session`, `unarchive_session` | `session_capabilities.archive` |
 | `session_status` | `session_capabilities.status` |
-| `session_options` | `session_capabilities.options` |
-| `set_session_title` (the agent implements `change_session_title`) | `session_capabilities.title` |
 | `list_providers`, `set_provider`, `disable_provider` | `providers` |
-| `auth_status` | `auth.status` |
+| `quota_status` | `quota` |
 
-To report its sign-in state, an agent advertises `auth: ACP::Types::Unstable::AgentAuthCapabilities.new(status: ACP::Types::Unstable::AuthStatusCapabilities.new)` in its capabilities and implements `auth_status`, which must not return `auth_required`: clients call it to learn whether they need to authenticate. It can then push changes with `client.auth_status_update(notification)`. A client receives them by passing `auth_status_update:`, a callable that must return quickly, to `ACP::ClientConnection.build`.
+To report its quota, an agent advertises `quota: ACP::Types::Unstable::QuotaCapabilities.new` in its `ACP::Types::Unstable::AgentCapabilities` and implements `quota_status`. It can then push changes with `client.quota_status_update(notification)` once the `initialize` response is sent. A client receives them by passing `quota_status_update:`, a callable that must return quickly, to `ACP::ClientConnection.build`. Like `auth_status_update:`, it's called only when the agent advertises the capability, and an update that arrives during `connect` is held until then.
 
 Unstable features aren't part of the spec yet. Peers may not support them, and they can change or disappear in any release.
 

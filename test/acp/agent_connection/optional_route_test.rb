@@ -44,8 +44,8 @@ describe ACP::AgentConnection::OptionalRoute do
       assert_nil build.call(nil).path
     end
 
-    it 'carries no systemPrompt unless built with one' do
-      assert_equal [false, true], [build.call(nil).system_prompt, build.call(nil, system_prompt: true).system_prompt]
+    it 'is a session setup route only when built as one' do
+      assert_equal [false, true], [build.call(nil).session_setup, build.call(nil, session_setup: true).session_setup]
     end
   end
 

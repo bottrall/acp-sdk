@@ -7,5 +7,7 @@ module ACP::Types::SessionConfigOptionCategory
 
   MODEL_CONFIG: ::String
 
+  SPEED: ::String
+
   THOUGHT_LEVEL: ::String
 end

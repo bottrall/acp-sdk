@@ -16,6 +16,9 @@ class ACP::Types::ResumeSessionRequest
   # @dynamic system_prompt
   attr_reader system_prompt: ACP::Types::SystemPrompt?
 
+  # @dynamic config_options
+  attr_reader config_options: Array[ACP::Types::InitialSessionConfigOption]?
+
   # @dynamic meta
   attr_reader meta: Hash[String, untyped]?
 
@@ -24,9 +27,10 @@ class ACP::Types::ResumeSessionRequest
   # @rbs additional_directories: Array[String]?
   # @rbs mcp_servers: Array[ACP::Types::McpServer::t]?
   # @rbs system_prompt: ACP::Types::SystemPrompt?
+  # @rbs config_options: Array[ACP::Types::InitialSessionConfigOption]?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize: (session_id: String, cwd: String, ?additional_directories: Array[String]?, ?mcp_servers: Array[ACP::Types::McpServer::t]?, ?system_prompt: ACP::Types::SystemPrompt?, ?meta: Hash[String, untyped]?) -> void
+  def initialize: (session_id: String, cwd: String, ?additional_directories: Array[String]?, ?mcp_servers: Array[ACP::Types::McpServer::t]?, ?system_prompt: ACP::Types::SystemPrompt?, ?config_options: Array[ACP::Types::InitialSessionConfigOption]?, ?meta: Hash[String, untyped]?) -> void
 
   # @rbs hash: Hash[String, untyped]
   # @rbs return: ACP::Types::ResumeSessionRequest

@@ -1,0 +1,57 @@
+# Generated from lib/acp/types/unstable/quota_meter.rb with RBS::Inline
+
+class ACP::Types::Unstable::QuotaMeter
+  # @dynamic meter_id
+  attr_reader meter_id: String
+
+  # @dynamic label
+  attr_reader label: String?
+
+  # @dynamic used_percent
+  attr_reader used_percent: Numeric?
+
+  # @dynamic used
+  attr_reader used: Numeric?
+
+  # @dynamic limit
+  attr_reader limit: Numeric?
+
+  # @dynamic remaining
+  attr_reader remaining: Numeric?
+
+  # @dynamic unit
+  attr_reader unit: String?
+
+  # @dynamic window
+  attr_reader window: String?
+
+  # @dynamic resets_at
+  attr_reader resets_at: String?
+
+  # @dynamic status
+  attr_reader status: String?
+
+  # @dynamic meta
+  attr_reader meta: Hash[String, untyped]?
+
+  # @rbs meter_id: String
+  # @rbs label: String?
+  # @rbs used_percent: Numeric?
+  # @rbs used: Numeric?
+  # @rbs limit: Numeric?
+  # @rbs remaining: Numeric?
+  # @rbs unit: String?
+  # @rbs window: String?
+  # @rbs resets_at: String?
+  # @rbs status: String?
+  # @rbs meta: Hash[String, untyped]?
+  # @rbs return: void
+  def initialize: (meter_id: String, ?label: String?, ?used_percent: Numeric?, ?used: Numeric?, ?limit: Numeric?, ?remaining: Numeric?, ?unit: String?, ?window: String?, ?resets_at: String?, ?status: String?, ?meta: Hash[String, untyped]?) -> void
+
+  # @rbs hash: Hash[String, untyped]
+  # @rbs return: ACP::Types::Unstable::QuotaMeter
+  def self.from_h: (Hash[String, untyped] hash) -> ACP::Types::Unstable::QuotaMeter
+
+  # @rbs return: Hash[String, untyped]
+  def to_h: () -> Hash[String, untyped]
+end

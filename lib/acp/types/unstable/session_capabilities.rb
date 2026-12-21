@@ -23,10 +23,10 @@ class ACP::Types::Unstable::SessionCapabilities
   attr_reader :status #: ACP::Types::Unstable::SessionStatusCapabilities?
 
   # @dynamic options
-  attr_reader :options #: ACP::Types::Unstable::SessionOptionsCapabilities?
+  attr_reader :options #: ACP::Types::SessionOptionsCapabilities?
 
   # @dynamic title
-  attr_reader :title #: ACP::Types::Unstable::SessionTitleCapabilities?
+  attr_reader :title #: ACP::Types::SessionTitleCapabilities?
 
   # @dynamic resume
   attr_reader :resume #: ACP::Types::SessionResumeCapabilities?
@@ -44,8 +44,8 @@ class ACP::Types::Unstable::SessionCapabilities
   # @rbs fork: ACP::Types::Unstable::SessionForkCapabilities?
   # @rbs archive: ACP::Types::Unstable::SessionArchiveCapabilities?
   # @rbs status: ACP::Types::Unstable::SessionStatusCapabilities?
-  # @rbs options: ACP::Types::Unstable::SessionOptionsCapabilities?
-  # @rbs title: ACP::Types::Unstable::SessionTitleCapabilities?
+  # @rbs options: ACP::Types::SessionOptionsCapabilities?
+  # @rbs title: ACP::Types::SessionTitleCapabilities?
   # @rbs resume: ACP::Types::SessionResumeCapabilities?
   # @rbs close: ACP::Types::SessionCloseCapabilities?
   # @rbs meta: Hash[String, untyped]?
@@ -123,15 +123,10 @@ class ACP::Types::Unstable::SessionCapabilities
       options: ACP::Types::Check.object(
         hash['options'],
         'options',
-        ACP::Types::Unstable::SessionOptionsCapabilities,
+        ACP::Types::SessionOptionsCapabilities,
         allow_nil: true
       ),
-      title: ACP::Types::Check.object(
-        hash['title'],
-        'title',
-        ACP::Types::Unstable::SessionTitleCapabilities,
-        allow_nil: true
-      ),
+      title: ACP::Types::Check.object(hash['title'], 'title', ACP::Types::SessionTitleCapabilities, allow_nil: true),
       resume: ACP::Types::Check.object(
         hash['resume'],
         'resume',

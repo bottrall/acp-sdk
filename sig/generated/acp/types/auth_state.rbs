@@ -1,0 +1,11 @@
+# Generated from lib/acp/types/auth_state.rb with RBS::Inline
+
+module ACP::Types::AuthState
+  AUTHENTICATED: ::String
+
+  UNAUTHENTICATED: ::String
+
+  NOT_REQUIRED: ::String
+
+  UNKNOWN: ::String
+end

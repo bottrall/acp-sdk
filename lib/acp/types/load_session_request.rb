@@ -16,6 +16,9 @@ class ACP::Types::LoadSessionRequest
   # @dynamic system_prompt
   attr_reader :system_prompt #: ACP::Types::SystemPrompt?
 
+  # @dynamic config_options
+  attr_reader :config_options #: Array[ACP::Types::InitialSessionConfigOption]?
+
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
 
@@ -24,14 +27,24 @@ class ACP::Types::LoadSessionRequest
   # @rbs additional_directories: Array[String]?
   # @rbs session_id: String
   # @rbs system_prompt: ACP::Types::SystemPrompt?
+  # @rbs config_options: Array[ACP::Types::InitialSessionConfigOption]?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize(mcp_servers:, cwd:, session_id:, additional_directories: nil, system_prompt: nil, meta: nil)
+  def initialize(
+    mcp_servers:,
+    cwd:,
+    session_id:,
+    additional_directories: nil,
+    system_prompt: nil,
+    config_options: nil,
+    meta: nil
+  )
     @mcp_servers = mcp_servers
     @cwd = cwd
     @additional_directories = additional_directories
     @session_id = session_id
     @system_prompt = system_prompt
+    @config_options = config_options
     @meta = meta
     freeze
   end
@@ -53,6 +66,9 @@ class ACP::Types::LoadSessionRequest
     ) do |item, path|
       ACP::Types::Check.string(item, path)
     end
+    config_options = ACP::Types::Check.array(hash['configOptions'], 'configOptions', allow_nil: true) do |item, path|
+      ACP::Types::Check.object(item, path, ACP::Types::InitialSessionConfigOption)
+    end
     new(
       mcp_servers:,
       cwd: ACP::Types::Check.string(ACP::Types::Check.key(hash, 'cwd'), 'cwd'),
@@ -64,6 +80,7 @@ class ACP::Types::LoadSessionRequest
         ACP::Types::SystemPrompt,
         allow_nil: true
       ),
+      config_options:,
       meta: hash['_meta']
     )
   end
@@ -76,6 +93,7 @@ class ACP::Types::LoadSessionRequest
       'sessionId' => session_id,
       'additionalDirectories' => additional_directories,
       'systemPrompt' => system_prompt&.to_h,
+      'configOptions' => config_options&.map(&:to_h),
       '_meta' => meta
     }.compact
   end

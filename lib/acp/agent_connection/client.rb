@@ -4,6 +4,8 @@ class ACP::AgentConnection::Client
   # @rbs @peer: ACP::Transport::Stdio
   # @rbs @mcp_advertised: bool
   # @rbs @auth_status_advertised: bool
+  # @rbs @quota_advertised: bool
+  # @rbs @initialized: bool
 
   GATED_UPDATES = {
     'notice' => %i[session notices].freeze,
@@ -13,6 +15,7 @@ class ACP::AgentConnection::Client
     'plan_removed' => %i[plan].freeze,
     'prompt_suggestions_update' => %i[session prompt_suggestions].freeze,
     'cursor_update' => %i[session cursors].freeze,
+    'token_usage' => %i[session token_usage].freeze,
     'subagent_update' => %i[subagents].freeze,
     'session_message' => %i[subagents].freeze,
     'session_message_chunk' => %i[subagents].freeze
@@ -27,16 +30,22 @@ class ACP::AgentConnection::Client
   # @dynamic unstable_capabilities=
   attr_writer :unstable_capabilities #: ACP::Types::Unstable::ClientCapabilities?
 
+  # @dynamic initialized=
+  attr_writer :initialized #: bool
+
   # @rbs peer: ACP::Transport::Stdio
   # @rbs mcp_advertised: bool
   # @rbs auth_status_advertised: bool
+  # @rbs quota_advertised: bool
   # @rbs return: void
-  def initialize(peer:, mcp_advertised: false, auth_status_advertised: false)
+  def initialize(peer:, quota_advertised:, mcp_advertised: false, auth_status_advertised: false)
     @peer = peer
     @mcp_advertised = mcp_advertised
     @auth_status_advertised = auth_status_advertised
+    @quota_advertised = quota_advertised
     @capabilities = nil
     @unstable_capabilities = nil
+    @initialized = false
   end
 
   # @rbs session_id: String
@@ -155,12 +164,23 @@ class ACP::AgentConnection::Client
     call('mcp/message', ACP::Types::Unstable::MessageMcpResponse, request)
   end
 
-  # @rbs notification: ACP::Types::Unstable::AuthStatusUpdateNotification
+  # @rbs notification: ACP::Types::AuthStatusUpdateNotification
   # @rbs return: ACP::RequestError?
   def auth_status_update(notification)
     return ACP::RequestError.unadvertised_agent('auth.status') unless @auth_status_advertised
+    return ACP::RequestError.not_initialized unless @initialized
 
     @peer.notify('auth/status_update', notification.to_h)
+    nil
+  end
+
+  # @rbs notification: ACP::Types::Unstable::QuotaStatusUpdateNotification
+  # @rbs return: ACP::RequestError?
+  def quota_status_update(notification)
+    return ACP::RequestError.unadvertised_agent('quota') unless @quota_advertised
+    return ACP::RequestError.not_initialized unless @initialized
+
+    @peer.notify('quota/status_update', notification.to_h)
     nil
   end
 

@@ -1,0 +1,44 @@
+# Generated from lib/acp/client_connection/status_updates.rb with RBS::Inline
+
+# @rbs generic T < Object
+class ACP::ClientConnection::StatusUpdates[T < Object]
+  @rpc_method: String
+
+  @handler: (^(T) -> void)?
+
+  @logger: ACP::Transport::_Logger
+
+  @parse: ^(untyped) -> (T | ACP::Types::ParseError)
+
+  @advertised: bool?
+
+  @held: Array[^() -> void]
+
+  @lock: Thread::Mutex
+
+  # @rbs rpc_method: String
+  # @rbs handler: (^(T) -> void)?
+  # @rbs logger: ACP::Transport::_Logger
+  # @rbs &parse: (untyped) -> (T | ACP::Types::ParseError)
+  # @rbs return: void
+  def initialize: (rpc_method: String, handler: (^(T) -> void)?, logger: ACP::Transport::_Logger) { (untyped) -> (T | ACP::Types::ParseError) } -> void
+
+  # @rbs return: Hash[String, ^(untyped) -> void]
+  def notifications: () -> Hash[String, ^(untyped) -> void]
+
+  # @rbs advertised: bool
+  # @rbs return: void
+  def advertised=: (bool advertised) -> void
+
+  private
+
+  # @rbs handler: ^(T) -> void
+  # @rbs params: untyped
+  # @rbs return: void
+  def update: (^(T) -> void handler, untyped params) -> void
+
+  # @rbs handler: ^(T) -> void
+  # @rbs params: untyped
+  # @rbs return: void
+  def deliver: (^(T) -> void handler, untyped params) -> void
+end

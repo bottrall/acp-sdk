@@ -1,0 +1,23 @@
+# Generated from lib/acp/types/unstable/error_code.rb with RBS::Inline
+
+module ACP::Types::Unstable::ErrorCode
+  PARSE_ERROR: ::Integer
+
+  INVALID_REQUEST: ::Integer
+
+  METHOD_NOT_FOUND: ::Integer
+
+  INVALID_PARAMS: ::Integer
+
+  INTERNAL_ERROR: ::Integer
+
+  REQUEST_CANCELLED: ::Integer
+
+  AUTHENTICATION_REQUIRED: ::Integer
+
+  RESOURCE_NOT_FOUND: ::Integer
+
+  QUOTA_EXCEEDED: ::Integer
+
+  OVERLOADED: ::Integer
+end

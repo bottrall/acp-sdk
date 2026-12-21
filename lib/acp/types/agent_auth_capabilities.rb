@@ -1,16 +1,21 @@
 # frozen_string_literal: true
 
 class ACP::Types::AgentAuthCapabilities
+  # @dynamic status
+  attr_reader :status #: ACP::Types::AuthStatusCapabilities?
+
   # @dynamic logout
   attr_reader :logout #: ACP::Types::LogoutCapabilities?
 
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
 
+  # @rbs status: ACP::Types::AuthStatusCapabilities?
   # @rbs logout: ACP::Types::LogoutCapabilities?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
-  def initialize(logout: nil, meta: nil)
+  def initialize(status: nil, logout: nil, meta: nil)
+    @status = status
     @logout = logout
     @meta = meta
     freeze
@@ -20,6 +25,7 @@ class ACP::Types::AgentAuthCapabilities
   # @rbs return: ACP::Types::AgentAuthCapabilities
   def self.from_h(hash)
     new(
+      status: ACP::Types::Check.object(hash['status'], 'status', ACP::Types::AuthStatusCapabilities, allow_nil: true),
       logout: ACP::Types::Check.object(hash['logout'], 'logout', ACP::Types::LogoutCapabilities, allow_nil: true),
       meta: hash['_meta']
     )
@@ -27,6 +33,6 @@ class ACP::Types::AgentAuthCapabilities
 
   # @rbs return: Hash[String, untyped]
   def to_h
-    { 'logout' => logout&.to_h, '_meta' => meta }.compact
+    { 'status' => status&.to_h, 'logout' => logout&.to_h, '_meta' => meta }.compact
   end
 end

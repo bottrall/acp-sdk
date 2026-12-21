@@ -22,7 +22,7 @@ class ACP::AgentConnection
       type: ACP::Types::LoadSessionRequest,
       agent_method: :load_session,
       path: %i[agent_capabilities load_session],
-      system_prompt: true
+      session_setup: true
     ) { |agent, request| agent.load_session(request) },
     OptionalRoute.new(
       rpc_method: 'session/list',
@@ -35,7 +35,7 @@ class ACP::AgentConnection
       type: ACP::Types::ResumeSessionRequest,
       agent_method: :resume_session,
       path: %i[agent_capabilities session_capabilities resume],
-      system_prompt: true
+      session_setup: true
     ) { |agent, request| agent.resume_session(request) },
     OptionalRoute.new(
       rpc_method: 'session/close',
@@ -55,6 +55,24 @@ class ACP::AgentConnection
       agent_method: :logout,
       path: %i[agent_capabilities auth logout]
     ) { |agent, request| agent.logout(request) },
+    OptionalRoute.new(
+      rpc_method: 'session/options',
+      type: ACP::Types::SessionOptionsRequest,
+      agent_method: :session_options,
+      path: %i[agent_capabilities session_capabilities options]
+    ) { |agent, request| agent.session_options(request) },
+    OptionalRoute.new(
+      rpc_method: 'session/set_title',
+      type: ACP::Types::SetSessionTitleRequest,
+      agent_method: :change_session_title,
+      path: %i[agent_capabilities session_capabilities title]
+    ) { |agent, request| agent.change_session_title(request) },
+    OptionalRoute.new(
+      rpc_method: 'auth/status',
+      type: ACP::Types::AuthStatusRequest,
+      agent_method: :auth_status,
+      path: %i[agent_capabilities auth status]
+    ) { |agent, request| agent.auth_status(request) },
     OptionalRoute.new(
       rpc_method: 'session/set_mode',
       type: ACP::Types::SetSessionModeRequest,
@@ -105,7 +123,8 @@ class ACP::AgentConnection
     client = ACP::AgentConnection::Client.new(
       peer: @transport,
       mcp_advertised: mcp_acp_advertised?,
-      auth_status_advertised: ACP::Protocol.advertised?(@capabilities, %i[auth status])
+      auth_status_advertised: ACP::Protocol.advertised?(@capabilities, %i[auth status]),
+      quota_advertised: ACP::Protocol.advertised?(@capabilities, %i[quota])
     )
     agent = @factory.call(client)
     routes = OPTIONAL_ROUTES + unstable_routes(unstable)
@@ -135,13 +154,13 @@ class ACP::AgentConnection
   def requests(agent, client, optional)
     full = agent #: ACP::AgentConnection::_FullAgent
     optional_requests = optional.to_h do |entry|
-      handler = route(entry.type, system_prompt: entry.system_prompt) { |request| entry.handle.call(full, request) }
+      handler = route(entry.type, session_setup: entry.session_setup) { |request| entry.handle.call(full, request) }
       [entry.rpc_method, handler]
     end
     {
       'initialize' => route(ACP::Types::InitializeRequest) { |request, params| connect(client, request, params) },
       'session/new' =>
-        route(ACP::Types::NewSessionRequest, system_prompt: true) { |request| new_session(agent, request) },
+        route(ACP::Types::NewSessionRequest, session_setup: true) { |request| new_session(agent, request) },
       'session/prompt' => route(ACP::Types::PromptRequest) { |request| agent.prompt(request) }
     }.merge(optional_requests)
   end
@@ -157,7 +176,7 @@ class ACP::AgentConnection
         type: ACP::Types::Unstable::ForkSessionRequest,
         agent_method: :fork_session,
         path: %i[agent_capabilities session_capabilities fork],
-        system_prompt: true
+        session_setup: true
       ) { |agent, request| agent.fork_session(request) },
       OptionalRoute.new(
         rpc_method: 'session/archive',
@@ -178,18 +197,6 @@ class ACP::AgentConnection
         path: %i[agent_capabilities session_capabilities status]
       ) { |agent, request| agent.session_status(request) },
       OptionalRoute.new(
-        rpc_method: 'session/options',
-        type: ACP::Types::Unstable::SessionOptionsRequest,
-        agent_method: :session_options,
-        path: %i[agent_capabilities session_capabilities options]
-      ) { |agent, request| agent.session_options(request) },
-      OptionalRoute.new(
-        rpc_method: 'session/set_title',
-        type: ACP::Types::Unstable::SetSessionTitleRequest,
-        agent_method: :change_session_title,
-        path: %i[agent_capabilities session_capabilities title]
-      ) { |agent, request| agent.change_session_title(request) },
-      OptionalRoute.new(
         rpc_method: 'providers/list',
         type: ACP::Types::Unstable::ListProvidersRequest,
         agent_method: :list_providers,
@@ -208,11 +215,11 @@ class ACP::AgentConnection
         path: %i[agent_capabilities providers]
       ) { |agent, request| agent.disable_provider(request) },
       OptionalRoute.new(
-        rpc_method: 'auth/status',
-        type: ACP::Types::Unstable::AuthStatusRequest,
-        agent_method: :auth_status,
-        path: %i[agent_capabilities auth status]
-      ) { |agent, request| agent.auth_status(request) }
+        rpc_method: 'quota/status',
+        type: ACP::Types::Unstable::QuotaStatusRequest,
+        agent_method: :quota_status,
+        path: %i[agent_capabilities quota]
+      ) { |agent, request| agent.quota_status(request) }
     ]
   end
 
@@ -256,18 +263,25 @@ class ACP::AgentConnection
   end
 
   # @rbs type: ACP::Transport::_Parser
-  # @rbs system_prompt: bool
+  # @rbs session_setup: bool
   # @rbs &: (untyped, Hash[String, untyped]) ->
   #   (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
   # @rbs return: ^(untyped) -> (ACP::Transport::_Response | ACP::RequestError | ACP::Transport::Reply)
-  def route(type, system_prompt: false, &)
+  def route(type, session_setup: false, &)
     lambda do |params|
       request = ACP::Types.parse(type, params)
       next ACP::RequestError.invalid_params([request.message]) if request.is_a?(ACP::Types::ParseError)
 
-      refusal = system_prompt_refusal(request.system_prompt) if system_prompt
+      refusal = session_setup_refusal(request.system_prompt, request.config_options) if session_setup
       refusal || yield(request, params)
     end
+  end
+
+  # @rbs system_prompt: ACP::Types::SystemPrompt?
+  # @rbs config_options: Array[ACP::Types::InitialSessionConfigOption]?
+  # @rbs return: ACP::RequestError?
+  def session_setup_refusal(system_prompt, config_options)
+    system_prompt_refusal(system_prompt) || config_options_refusal(config_options)
   end
 
   # @rbs system_prompt: ACP::Types::SystemPrompt?
@@ -285,15 +299,25 @@ class ACP::AgentConnection
     ACP::RequestError.unadvertised_agent_param("sessionCapabilities.systemPrompt.mode.#{mode}")
   end
 
+  # @rbs config_options: Array[ACP::Types::InitialSessionConfigOption]?
+  # @rbs return: ACP::RequestError?
+  def config_options_refusal(config_options)
+    return unless config_options&.any?
+    return if @capabilities.session_capabilities&.options
+
+    ACP::RequestError.unadvertised_agent_param('sessionCapabilities.options')
+  end
+
   # @rbs client: ACP::AgentConnection::Client
   # @rbs request: ACP::Types::InitializeRequest
   # @rbs params: Hash[String, untyped]
-  # @rbs return: ACP::Types::InitializeResponse
+  # @rbs return: ACP::Transport::Reply
   def connect(client, request, params)
     capabilities = request.client_capabilities || ACP::Types::ClientCapabilities.new
     client.capabilities = capabilities
     client.unstable_capabilities = ACP::Protocol.unstable_client_capabilities(params['clientCapabilities'] || {})
-    initialize_response(auth_methods(capabilities))
+    response = initialize_response(auth_methods(capabilities))
+    ACP::Transport::Reply.new(result: response, after: -> { client.initialized = true })
   end
 
   # @rbs auth_methods: Array[ACP::Types::AuthMethod::t]

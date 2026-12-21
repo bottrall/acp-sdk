@@ -8,14 +8,14 @@ class ACP::Types::Unstable::ForkSessionResponse
   attr_reader :modes #: ACP::Types::SessionModeState?
 
   # @dynamic config_options
-  attr_reader :config_options #: Array[ACP::Types::Unstable::SessionConfigOption]?
+  attr_reader :config_options #: Array[ACP::Types::SessionConfigOption]?
 
   # @dynamic meta
   attr_reader :meta #: Hash[String, untyped]?
 
   # @rbs session_id: String
   # @rbs modes: ACP::Types::SessionModeState?
-  # @rbs config_options: Array[ACP::Types::Unstable::SessionConfigOption]?
+  # @rbs config_options: Array[ACP::Types::SessionConfigOption]?
   # @rbs meta: Hash[String, untyped]?
   # @rbs return: void
   def initialize(session_id:, modes: nil, config_options: nil, meta: nil)
@@ -30,7 +30,7 @@ class ACP::Types::Unstable::ForkSessionResponse
   # @rbs return: ACP::Types::Unstable::ForkSessionResponse
   def self.from_h(hash)
     config_options = ACP::Types::Check.array(hash['configOptions'], 'configOptions', allow_nil: true) do |item, path|
-      ACP::Types::Check.object(item, path, ACP::Types::Unstable::SessionConfigOption)
+      ACP::Types::Check.object(item, path, ACP::Types::SessionConfigOption)
     end
     new(
       session_id: ACP::Types::Check.string(ACP::Types::Check.key(hash, 'sessionId'), 'sessionId'),

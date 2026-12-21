@@ -1,6 +1,10 @@
 # Generated from lib/acp/agent_connection/client.rb with RBS::Inline
 
 class ACP::AgentConnection::Client
+  @initialized: bool
+
+  @quota_advertised: bool
+
   @auth_status_advertised: bool
 
   @mcp_advertised: bool
@@ -19,11 +23,15 @@ class ACP::AgentConnection::Client
   # @dynamic unstable_capabilities=
   attr_writer unstable_capabilities: ACP::Types::Unstable::ClientCapabilities?
 
+  # @dynamic initialized=
+  attr_writer initialized: bool
+
   # @rbs peer: ACP::Transport::Stdio
   # @rbs mcp_advertised: bool
   # @rbs auth_status_advertised: bool
+  # @rbs quota_advertised: bool
   # @rbs return: void
-  def initialize: (peer: ACP::Transport::Stdio, ?mcp_advertised: bool, ?auth_status_advertised: bool) -> void
+  def initialize: (peer: ACP::Transport::Stdio, quota_advertised: bool, ?mcp_advertised: bool, ?auth_status_advertised: bool) -> void
 
   # @rbs session_id: String
   # @rbs update: ACP::Types::SessionUpdate::t | ACP::Types::Unstable::SessionUpdate::t
@@ -85,9 +93,13 @@ class ACP::AgentConnection::Client
   # @rbs return: (ACP::Types::Unstable::MessageMcpResponse::t | ACP::RequestError)
   def mcp_message: (ACP::Types::Unstable::MessageMcpRequest request) -> (ACP::Types::Unstable::MessageMcpResponse::t | ACP::RequestError)
 
-  # @rbs notification: ACP::Types::Unstable::AuthStatusUpdateNotification
+  # @rbs notification: ACP::Types::AuthStatusUpdateNotification
   # @rbs return: ACP::RequestError?
-  def auth_status_update: (ACP::Types::Unstable::AuthStatusUpdateNotification notification) -> ACP::RequestError?
+  def auth_status_update: (ACP::Types::AuthStatusUpdateNotification notification) -> ACP::RequestError?
+
+  # @rbs notification: ACP::Types::Unstable::QuotaStatusUpdateNotification
+  # @rbs return: ACP::RequestError?
+  def quota_status_update: (ACP::Types::Unstable::QuotaStatusUpdateNotification notification) -> ACP::RequestError?
 
   # @rbs method: String
   # @rbs params: untyped
