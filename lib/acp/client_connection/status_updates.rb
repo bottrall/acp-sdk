@@ -6,10 +6,9 @@ class ACP::ClientConnection::StatusUpdates
   # @rbs @handler: (^(T) -> void)?
   # @rbs @logger: ACP::Transport::_Logger
   # @rbs @parse: ^(untyped) -> (T | ACP::Types::ParseError)
-  # @rbs @advertised: bool
-
-  # @dynamic advertised=
-  attr_writer :advertised #: bool
+  # @rbs @advertised: bool?
+  # @rbs @held: Array[^() -> void]
+  # @rbs @lock: Thread::Mutex
 
   # @rbs rpc_method: String
   # @rbs handler: (^(T) -> void)?
@@ -21,7 +20,9 @@ class ACP::ClientConnection::StatusUpdates
     @handler = handler
     @logger = logger
     @parse = parse
-    @advertised = false
+    @advertised = nil
+    @held = []
+    @lock = Thread::Mutex.new
   end
 
   # @rbs return: Hash[String, ^(untyped) -> void]
@@ -32,14 +33,35 @@ class ACP::ClientConnection::StatusUpdates
     { @rpc_method => ->(params) { update(handler, params) } }
   end
 
+  # @rbs advertised: bool
+  # @rbs return: void
+  def advertised=(advertised)
+    @lock.synchronize do
+      @advertised = advertised
+      held = @held
+      @held = []
+      held.each(&:call) if advertised
+    end
+  end
+
   private
 
   # @rbs handler: ^(T) -> void
   # @rbs params: untyped
   # @rbs return: void
   def update(handler, params)
-    return unless @advertised
+    @lock.synchronize do
+      case @advertised
+      when nil then @held = [-> { deliver(handler, params) }]
+      when true then deliver(handler, params)
+      end
+    end
+  end
 
+  # @rbs handler: ^(T) -> void
+  # @rbs params: untyped
+  # @rbs return: void
+  def deliver(handler, params)
     notification = @parse.call(params)
     if notification.is_a?(ACP::Types::ParseError)
       @logger.warn("dropped malformed #{@rpc_method}: #{notification.message}")

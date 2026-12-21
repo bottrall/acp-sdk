@@ -256,6 +256,7 @@ describe ACP::AgentConnection do
 
     it 'lets the client send auth/status_update when auth.status is advertised' do
       start(AgentConnectionAgent.new(:auth_status), capabilities: auth_status)
+      @client.initialized = true
       @client.auth_status_update(status_update)
 
       assert_equal 1, transport.sent.size
@@ -271,6 +272,7 @@ describe ACP::AgentConnection do
     it 'lets the client send quota/status_update when quota is advertised' do
       capabilities = ACP::Types::Unstable::AgentCapabilities.new(quota: ACP::Types::Unstable::QuotaCapabilities.new)
       start(AgentConnectionAgent.new(:quota_status), capabilities:)
+      @client.initialized = true
       @client.quota_status_update(quota_update)
 
       assert_equal 1, transport.sent.size
@@ -616,7 +618,7 @@ describe ACP::AgentConnection do
     def connect(client_capabilities = nil, **)
       start(**)
       params = { 'protocolVersion' => 1, 'clientCapabilities' => client_capabilities }.compact
-      transport.requests.fetch('initialize').call(params)
+      transport.requests.fetch('initialize').call(params).result
     end
 
     it 'gives the client handle the capabilities the client sent' do
@@ -645,6 +647,16 @@ describe ACP::AgentConnection do
       assert_empty transport.sent
     end
 
+    it 'marks the client handle initialized only once the response is sent, so status updates follow it' do
+      start(AgentConnectionAgent.new(:auth_status), capabilities: auth_status)
+      reply = transport.requests.fetch('initialize').call({ 'protocolVersion' => 1 })
+      before = @client.auth_status_update(status_update)
+      reply.after.call
+
+      assert_equal [ACP::RequestError.not_initialized.to_h, nil],
+                   [before.to_h, @client.auth_status_update(status_update)]
+    end
+
     it 'answers with the protocol version, the capabilities and the agent info' do
       agent_info = ACP::Types::Implementation.new(name: 'agent', version: '1.0.0')
       response = connect(agent_info:)
@@ -659,7 +671,7 @@ describe ACP::AgentConnection do
       def advertised(auth_methods, client_capabilities = nil)
         start(AgentConnectionAgent.new(:authenticate), auth_methods:)
         params = { 'protocolVersion' => 1, 'clientCapabilities' => client_capabilities }.compact
-        transport.requests.fetch('initialize').call(params).auth_methods
+        transport.requests.fetch('initialize').call(params).result.auth_methods
       end
 
       it 'advertises every auth method to a client with terminal auth' do

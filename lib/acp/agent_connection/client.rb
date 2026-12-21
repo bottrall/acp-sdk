@@ -5,6 +5,7 @@ class ACP::AgentConnection::Client
   # @rbs @mcp_advertised: bool
   # @rbs @auth_status_advertised: bool
   # @rbs @quota_advertised: bool
+  # @rbs @initialized: bool
 
   GATED_UPDATES = {
     'notice' => %i[session notices].freeze,
@@ -29,6 +30,9 @@ class ACP::AgentConnection::Client
   # @dynamic unstable_capabilities=
   attr_writer :unstable_capabilities #: ACP::Types::Unstable::ClientCapabilities?
 
+  # @dynamic initialized=
+  attr_writer :initialized #: bool
+
   # @rbs peer: ACP::Transport::Stdio
   # @rbs mcp_advertised: bool
   # @rbs auth_status_advertised: bool
@@ -41,6 +45,7 @@ class ACP::AgentConnection::Client
     @quota_advertised = quota_advertised
     @capabilities = nil
     @unstable_capabilities = nil
+    @initialized = false
   end
 
   # @rbs session_id: String
@@ -163,6 +168,7 @@ class ACP::AgentConnection::Client
   # @rbs return: ACP::RequestError?
   def auth_status_update(notification)
     return ACP::RequestError.unadvertised_agent('auth.status') unless @auth_status_advertised
+    return ACP::RequestError.not_initialized unless @initialized
 
     @peer.notify('auth/status_update', notification.to_h)
     nil
@@ -172,6 +178,7 @@ class ACP::AgentConnection::Client
   # @rbs return: ACP::RequestError?
   def quota_status_update(notification)
     return ACP::RequestError.unadvertised_agent('quota') unless @quota_advertised
+    return ACP::RequestError.not_initialized unless @initialized
 
     @peer.notify('quota/status_update', notification.to_h)
     nil

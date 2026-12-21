@@ -135,6 +135,14 @@ describe ACP::RequestError do
     end
   end
 
+  describe '.not_initialized' do
+    it 'builds a -32600 error saying the client has not initialized the connection' do
+      error = ACP::RequestError.not_initialized
+
+      assert_equal [-32_600, 'Client has not initialized the connection', nil], [error.code, error.message, error.data]
+    end
+  end
+
   describe '.internal_error' do
     it 'builds a -32603 error' do
       error = ACP::RequestError.internal_error

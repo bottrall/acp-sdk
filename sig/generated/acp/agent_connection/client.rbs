@@ -1,6 +1,8 @@
 # Generated from lib/acp/agent_connection/client.rb with RBS::Inline
 
 class ACP::AgentConnection::Client
+  @initialized: bool
+
   @quota_advertised: bool
 
   @auth_status_advertised: bool
@@ -20,6 +22,9 @@ class ACP::AgentConnection::Client
 
   # @dynamic unstable_capabilities=
   attr_writer unstable_capabilities: ACP::Types::Unstable::ClientCapabilities?
+
+  # @dynamic initialized=
+  attr_writer initialized: bool
 
   # @rbs peer: ACP::Transport::Stdio
   # @rbs mcp_advertised: bool

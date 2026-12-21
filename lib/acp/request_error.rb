@@ -89,6 +89,11 @@ class ACP::RequestError
   end
 
   # @rbs return: ACP::RequestError
+  def self.not_initialized
+    new(code: INVALID_REQUEST, message: 'Client has not initialized the connection')
+  end
+
+  # @rbs return: ACP::RequestError
   def self.internal_error
     new(code: INTERNAL_ERROR, message: 'Internal error')
   end

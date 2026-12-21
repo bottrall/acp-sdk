@@ -71,6 +71,9 @@ class ACP::RequestError
   def self.unadvertised_agent_param: (String capability) -> ACP::RequestError
 
   # @rbs return: ACP::RequestError
+  def self.not_initialized: () -> ACP::RequestError
+
+  # @rbs return: ACP::RequestError
   def self.internal_error: () -> ACP::RequestError
 
   # @rbs response: untyped

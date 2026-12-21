@@ -311,12 +311,13 @@ class ACP::AgentConnection
   # @rbs client: ACP::AgentConnection::Client
   # @rbs request: ACP::Types::InitializeRequest
   # @rbs params: Hash[String, untyped]
-  # @rbs return: ACP::Types::InitializeResponse
+  # @rbs return: ACP::Transport::Reply
   def connect(client, request, params)
     capabilities = request.client_capabilities || ACP::Types::ClientCapabilities.new
     client.capabilities = capabilities
     client.unstable_capabilities = ACP::Protocol.unstable_client_capabilities(params['clientCapabilities'] || {})
-    initialize_response(auth_methods(capabilities))
+    response = initialize_response(auth_methods(capabilities))
+    ACP::Transport::Reply.new(result: response, after: -> { client.initialized = true })
   end
 
   # @rbs auth_methods: Array[ACP::Types::AuthMethod::t]

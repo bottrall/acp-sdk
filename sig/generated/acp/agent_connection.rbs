@@ -86,8 +86,8 @@ class ACP::AgentConnection
   # @rbs client: ACP::AgentConnection::Client
   # @rbs request: ACP::Types::InitializeRequest
   # @rbs params: Hash[String, untyped]
-  # @rbs return: ACP::Types::InitializeResponse
-  def connect: (ACP::AgentConnection::Client client, ACP::Types::InitializeRequest request, Hash[String, untyped] params) -> ACP::Types::InitializeResponse
+  # @rbs return: ACP::Transport::Reply
+  def connect: (ACP::AgentConnection::Client client, ACP::Types::InitializeRequest request, Hash[String, untyped] params) -> ACP::Transport::Reply
 
   # @rbs auth_methods: Array[ACP::Types::AuthMethod::t]
   # @rbs return: ACP::Types::InitializeResponse

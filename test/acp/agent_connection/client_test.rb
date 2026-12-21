@@ -53,6 +53,10 @@ describe ACP::AgentConnection::Client do
     ACP::AgentConnection::Client.new(peer:, quota_advertised: false)
   end
 
+  def initialized(peer, quota_advertised: false, **)
+    ACP::AgentConnection::Client.new(peer:, quota_advertised:, **).tap { |client| client.initialized = true }
+  end
+
   def advertising(peer, unstable: nil, **capabilities)
     before_initialize(peer).tap do |client|
       client.capabilities = ACP::Types::ClientCapabilities.new(**capabilities)
@@ -547,23 +551,23 @@ describe ACP::AgentConnection::Client do
       assert_equal [ACP::RequestError.unadvertised_agent('auth.status').to_h, []], [error.to_h, peer.notifications]
     end
 
-    it 'notifies auth/status_update when the agent advertised auth.status' do
+    it 'refuses without notifying until the initialize response is sent, even when the agent advertised auth.status' do
       peer = AgentConnectionClientPeer.new
-      ACP::AgentConnection::Client.new(
-        peer:,
-        auth_status_advertised: true,
-        quota_advertised: false
-      ).auth_status_update(payload)
+      error = ACP::AgentConnection::Client.new(peer:, auth_status_advertised: true, quota_advertised: false)
+                                          .auth_status_update(payload)
+
+      assert_equal [ACP::RequestError.not_initialized.to_h, []], [error.to_h, peer.notifications]
+    end
+
+    it 'notifies auth/status_update once initialized when the agent advertised auth.status' do
+      peer = AgentConnectionClientPeer.new
+      initialized(peer, auth_status_advertised: true).auth_status_update(payload)
 
       assert_equal [['auth/status_update', payload.to_h]], peer.notifications
     end
 
     it 'returns nil after notifying' do
-      client = ACP::AgentConnection::Client.new(
-        peer: AgentConnectionClientPeer.new, auth_status_advertised: true, quota_advertised: false
-      )
-
-      assert_nil client.auth_status_update(payload)
+      assert_nil initialized(AgentConnectionClientPeer.new, auth_status_advertised: true).auth_status_update(payload)
     end
   end
 
@@ -575,17 +579,22 @@ describe ACP::AgentConnection::Client do
       assert_equal [ACP::RequestError.unadvertised_agent('quota').to_h, []], [error.to_h, peer.notifications]
     end
 
-    it 'notifies quota/status_update when the agent advertised quota' do
+    it 'refuses without notifying until the initialize response is sent, even when the agent advertised quota' do
       peer = AgentConnectionClientPeer.new
-      ACP::AgentConnection::Client.new(peer:, quota_advertised: true).quota_status_update(payload)
+      error = ACP::AgentConnection::Client.new(peer:, quota_advertised: true).quota_status_update(payload)
+
+      assert_equal [ACP::RequestError.not_initialized.to_h, []], [error.to_h, peer.notifications]
+    end
+
+    it 'notifies quota/status_update once initialized when the agent advertised quota' do
+      peer = AgentConnectionClientPeer.new
+      initialized(peer, quota_advertised: true).quota_status_update(payload)
 
       assert_equal [['quota/status_update', payload.to_h]], peer.notifications
     end
 
     it 'returns nil after notifying' do
-      client = ACP::AgentConnection::Client.new(peer: AgentConnectionClientPeer.new, quota_advertised: true)
-
-      assert_nil client.quota_status_update(payload)
+      assert_nil initialized(AgentConnectionClientPeer.new, quota_advertised: true).quota_status_update(payload)
     end
   end
 

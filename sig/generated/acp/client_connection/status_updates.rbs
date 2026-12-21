@@ -10,10 +10,11 @@ class ACP::ClientConnection::StatusUpdates[T < Object]
 
   @parse: ^(untyped) -> (T | ACP::Types::ParseError)
 
-  @advertised: bool
+  @advertised: bool?
 
-  # @dynamic advertised=
-  attr_writer advertised: bool
+  @held: Array[^() -> void]
+
+  @lock: Thread::Mutex
 
   # @rbs rpc_method: String
   # @rbs handler: (^(T) -> void)?
@@ -25,10 +26,19 @@ class ACP::ClientConnection::StatusUpdates[T < Object]
   # @rbs return: Hash[String, ^(untyped) -> void]
   def notifications: () -> Hash[String, ^(untyped) -> void]
 
+  # @rbs advertised: bool
+  # @rbs return: void
+  def advertised=: (bool advertised) -> void
+
   private
 
   # @rbs handler: ^(T) -> void
   # @rbs params: untyped
   # @rbs return: void
   def update: (^(T) -> void handler, untyped params) -> void
+
+  # @rbs handler: ^(T) -> void
+  # @rbs params: untyped
+  # @rbs return: void
+  def deliver: (^(T) -> void handler, untyped params) -> void
 end

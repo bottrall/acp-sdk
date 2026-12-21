@@ -90,7 +90,7 @@ The SDK passes the requests it admits and your responses through as they are, so
 | `read_text_file`, `write_text_file` | Reads and writes files through the editor |
 | `create_terminal`, `terminal_output`, `wait_for_terminal_exit`, `kill_terminal`, `release_terminal` | Runs commands in the editor. Release every terminal you create. |
 | `create_elicitation`, `complete_elicitation` | Asks the user for structured input |
-| `auth_status_update(notification)` | Tells the client your sign-in state changed. Needs `capabilities.auth` to set `status`, and without it returns an error without contacting the client. |
+| `auth_status_update(notification)` | Tells the client your sign-in state changed. Needs `capabilities.auth` to set `status`, and without it returns an error without contacting the client. Until the `initialize` response is sent it returns `ACP::RequestError.not_initialized` instead. |
 | `capabilities` | The client's `ClientCapabilities` (`nil` until the client connects) |
 
 File, terminal and elicitation calls need the matching client capability. Without it they return an error without contacting the client, so check `client.capabilities` before offering a feature that depends on one.
@@ -190,7 +190,7 @@ A handler object needs only the methods of the capabilities you advertise. Each 
 
 `permission` and the request methods each run on their own thread, so they can block while the user decides. `updates` and `complete_elicitation` must return quickly.
 
-To hear when the agent's sign-in state changes, pass `auth_status_update:`, a callable that must return quickly. It's called only once the agent advertises `auth.status`.
+To hear when the agent's sign-in state changes, pass `auth_status_update:`, a callable that must return quickly. It's called only once the agent advertises `auth.status`. An update that arrives before `connect` has read the agent's capabilities is held, and `connect` calls the callable with the latest one it held. Treat a `state` you don't recognise as `unknown`.
 
 ## Errors
 
@@ -245,7 +245,7 @@ Once loaded, the connections support these methods. An agent implements each whe
 | `list_providers`, `set_provider`, `disable_provider` | `providers` |
 | `quota_status` | `quota` |
 
-To report its quota, an agent advertises `quota: ACP::Types::Unstable::QuotaCapabilities.new` in its `ACP::Types::Unstable::AgentCapabilities` and implements `quota_status`. It can then push changes with `client.quota_status_update(notification)`. A client receives them by passing `quota_status_update:`, a callable that must return quickly, to `ACP::ClientConnection.build`.
+To report its quota, an agent advertises `quota: ACP::Types::Unstable::QuotaCapabilities.new` in its `ACP::Types::Unstable::AgentCapabilities` and implements `quota_status`. It can then push changes with `client.quota_status_update(notification)` once the `initialize` response is sent. A client receives them by passing `quota_status_update:`, a callable that must return quickly, to `ACP::ClientConnection.build`. Like `auth_status_update:`, it's called only when the agent advertises the capability, and an update that arrives during `connect` is held until then.
 
 Unstable features aren't part of the spec yet. Peers may not support them, and they can change or disappear in any release.
 
