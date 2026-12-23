@@ -42,6 +42,7 @@ class ACP::Transport::Stdio
   # @rbs return: Thread
   def start(requests: {}, notifications: {})
     Thread.new do
+      # `String#strip` can raise on invalid UTF-8, so strip a binary copy: https://bugs.ruby-lang.org/issues/18931
       @input.each_line { |line| receive(line, requests, notifications) unless line.b.strip.empty? }
     ensure
       close

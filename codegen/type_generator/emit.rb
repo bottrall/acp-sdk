@@ -178,6 +178,7 @@ module TypeGenerator::Emit
   def guard(spec, source, path, nilable, clearable)
     callee = "#{TypeGenerator::CHECK}.#{spec.first}"
     opts = guard_options(nilable, clearable)
+    # Not `case`/`in`, which Steep doesn't support: https://github.com/soutaro/steep/issues/336
     case spec.first
     when :string, :boolean then [callee, [source, path, *opts], nil, nil]
     when :integer, :number
@@ -345,6 +346,7 @@ module TypeGenerator::Emit
     return expression unless conversion
 
     dot = nilable ? '&.' : '.'
+    # Not `case`/`in`, which Steep doesn't support: https://github.com/soutaro/steep/issues/336
     case conversion.first
     when :call
       _, callee = conversion #: [:call, String]
