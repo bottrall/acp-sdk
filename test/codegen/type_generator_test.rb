@@ -90,7 +90,7 @@ describe TypeGenerator do
         assert_equal 'ACP::Types::Unstable::Step', unstable.nested_const('Step')
       end
 
-      it "is the variant constant that absorbed a subsumed def, as RBS can't nest under a class alias" do
+      it 'is the variant constant that absorbed a subsumed def' do
         subsumed = stable.with_subsumed('Mug' => 'ACP::Types::Vessel::Cup')
 
         assert_equal 'ACP::Types::Vessel::Cup', subsumed.nested_const('Mug')

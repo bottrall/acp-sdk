@@ -167,6 +167,9 @@ module TypeGenerator
     # @rbs return: bool
     def generated?(name) = @twins.nil? || nested_const(name).start_with?("#{UNSTABLE_NAMESPACE}::")
 
+    # RBS can't declare types under a class alias, which is what a subsumed def's own constant is:
+    # https://hackmd.io/SAE7AGD6SMSJFnYiR2M5-Q#Limitations
+    #
     # @rbs name: String
     # @rbs return: String
     def nested_const(name) = @subsumed&.fetch(name, nil) || const(name)
